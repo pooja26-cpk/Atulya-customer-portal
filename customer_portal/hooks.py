@@ -220,7 +220,8 @@ doc_events = {
 
 # Request Events
 # ----------------
-# before_request = ["customer_portal.utils.before_request"]
+# Enable to restrict each subdomain to specific roles (see access.py):
+# before_request = ["customer_portal.access.check_host_access"]
 # after_request = ["customer_portal.utils.after_request"]
 
 # Job Events
@@ -300,5 +301,6 @@ website_route_rules = [
     {"from_route": "/sales-orders/<name>", "to_route": "order_detail"},
     {"from_route": "/delivery-notes/<name>", "to_route": "dn_detail"},
     {"from_route": "/new-ticket", "to_route": "new_ticket"},
-    {"from_route": "/tickets", "to_route": "tickets"}
+    {"from_route": "/tickets", "to_route": "tickets"},
+    {"from_route": "/pay-online", "to_route": "pay_online"}
 ]

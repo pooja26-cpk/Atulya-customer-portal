@@ -36,7 +36,10 @@
                                 </div>
                             </td>
                             <td {{ 'style="color:' ~ inv.status_color ~ '"' }}>{{ inv.formatted_due_date }}</td>
-                            <td style="font-weight:600">₹{{ inv.outstanding_formatted }}</td>
+                            <td style="font-weight:600">₹{{ inv.outstanding_formatted }}
+                                <a href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ inv.name }}"
+                                    style="display:inline-block;margin-left:10px;padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;background:var(--primary);color:#fff;">Pay online</a>
+                            </td>
                         </tr>
                         {% endfor %}
                         {% else %}
@@ -141,9 +144,12 @@
                 <div class="ps-amount">₹{{ total_outstanding }}</div>
                 <div style="font-size:12px;color:rgba(255,255,255,0.65);margin-bottom:14px">{{ total_invoices_count }}
                     {{ "orders" if payment_type == "Order Advance" else "invoices" }} found</div>
-                <button class="btn-lg"
-                    style="background:var(--accent);color:#fff;width:100%;border:none;border-radius:8px">Confirm
-                    Payment</button>
+                {% if unpaid_invoices|length == 1 %}
+                <a class="btn-lg" style="display:block;text-align:center;background:var(--accent);color:#fff;width:100%;border-radius:8px;text-decoration:none"
+                    href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ unpaid_invoices[0].name }}">Pay ₹{{ total_outstanding }} securely</a>
+                {% else %}
+                <div style="font-size:12px;color:rgba(255,255,255,0.75)">Use “Pay online” next to an invoice to pay it.</div>
+                {% endif %}
             </div>
             <div class="card">
                 <div class="card-header">

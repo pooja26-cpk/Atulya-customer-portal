@@ -11,6 +11,7 @@ TARGETS = [
     ("Customer",       "customer.theatulya.com", "/portal"),
 ]
 
+
 def get_context(context):
     context.no_cache = 1
     user = frappe.session.user

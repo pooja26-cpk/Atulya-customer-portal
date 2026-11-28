@@ -1,0 +1,8 @@
+{% extends "customer_portal/templates/portal_base.html" %}
+{% block portal_title %}Payment{% endblock %}
+{% block page_content %}
+<div class="card"><div class="card-body" style="padding:24px">
+  <p>{{ error or "Redirecting to secure payment…" }}</p>
+  <a href="/payments" class="link">← Back to payments</a>
+</div></div>
+{% endblock %}
