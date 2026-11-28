@@ -14,6 +14,9 @@ def get_context(context):
             frappe.form_dict.get("dn"),
             context.customer_id,
         )
+    except (frappe.ValidationError, frappe.PermissionError) as e:
+        context.error = str(e) or "You are not permitted to pay this document."
+        return context
     except Exception:
         frappe.log_error(title="Portal: payment link failed")
         context.error = "We couldn't start the online payment. Please try again or contact accounts."

@@ -40,11 +40,17 @@ def create_or_get_payment_url(dt, dn, customer):
             frappe.throw("Online payment is not configured.")
 
         from erpnext.accounts.doctype.payment_request.payment_request import make_payment_request
-        pr = make_payment_request(
-            dt=dt, dn=dn,
-            recipient_id=frappe.session.user,
-            payment_gateway_account=gateway_account,
-            mute_email=1, submit_doc=1, return_doc=1,
-        )
+
+        portal_user = frappe.session.user
+        try:
+            frappe.set_user("Administrator")  # ownership already verified above
+            pr = make_payment_request(
+                dt=dt, dn=dn,
+                recipient_id=portal_user,
+                payment_gateway_account=gateway_account,
+                mute_email=1, submit_doc=1, return_doc=1,
+            )
+        finally:
+            frappe.set_user(portal_user)
 
     return pr.get_payment_url()
