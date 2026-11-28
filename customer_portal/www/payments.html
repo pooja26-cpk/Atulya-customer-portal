@@ -101,41 +101,25 @@
             </div>
             <div class="card">
                 <div class="card-header">
-                    <h3>Payment Method</h3>
+                    <h3>Pay Online</h3>
                 </div>
                 <div class="card-body">
-                    <div class="pay-methods">
-                        <div class="pay-method selected" onclick="selectPM(this)">
-                            <div class="pm-icon">🏦</div>
-                            <div class="pm-name">Bank Transfer (NEFT/RTGS)</div>
-                            <div class="pm-sub">Upload UTR after transfer</div>
-                        </div>
-                        <div class="pay-method" onclick="selectPM(this)">
-                            <div class="pm-icon">📱</div>
-                            <div class="pm-name">UPI / QR Code</div>
-                            <div class="pm-sub">Instant, up to ₹5L</div>
-                        </div>
-                        <div class="pay-method" onclick="selectPM(this)">
-                            <div class="pm-icon">💳</div>
-                            <div class="pm-name">Credit / Debit Card</div>
-                            <div class="pm-sub">Visa, Mastercard, RuPay</div>
-                        </div>
-                        <div class="pay-method" onclick="selectPM(this)">
-                            <div class="pm-icon">🏛️</div>
-                            <div class="pm-name">Cheque / DD</div>
-                            <div class="pm-sub">Upload scan + details</div>
-                        </div>
+                    <p style="margin:0 0 4px 0;font-size:13px;color:var(--neutral-600)">
+                        Use the <strong>Pay online</strong> button next to an invoice to pay securely by UPI, debit/credit card or net banking.
+                    </p>
+                    {% if bank_accounts %}
+                    <div style="margin-top:16px;font-size:12px;font-weight:600;color:var(--neutral-800)">Prefer NEFT / RTGS? Transfer to:</div>
+                    {% for ba in bank_accounts %}
+                    <div style="margin-top:8px;padding:12px 14px;border:1px solid var(--neutral-200);border-radius:8px;font-size:12.5px;line-height:1.7;color:var(--neutral-600)">
+                        <div><strong style="color:var(--neutral-800)">{{ ba.account_name }}</strong></div>
+                        {% if ba.bank_name %}<div>Bank: {{ ba.bank_name }}</div>{% endif %}
+                        {% if ba.bank_account_no %}<div>A/c No: {{ ba.bank_account_no }}</div>{% endif %}
+                        {% if ba.ifsc_code %}<div>IFSC: {{ ba.ifsc_code }}</div>{% endif %}
                     </div>
-                    <div style="margin-top:16px">
-                        <div class="form-group"><label>UTR / Transaction Reference Number</label><input type="text"
-                                placeholder="Enter UTR or ref. number" /></div>
-                        <div class="form-group" style="margin-top:12px"><label>Upload Payment Proof
-                                (optional)</label><input type="file" id="payment_proof_upload"
-                                style="cursor:pointer" /></div>
-                        <div class="form-group" style="margin-top:12px"><label>Remarks</label><textarea
-                                placeholder="Any note for the accounts team…" rows="2"></textarea></div>
-                    </div>
+                    {% endfor %}
+                    {% endif %}
                 </div>
+            </div>
             </div>
         </div>
         <div>
