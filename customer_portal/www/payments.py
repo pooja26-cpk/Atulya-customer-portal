@@ -107,34 +107,39 @@ def get_context(context):
 
     
     # Also fetch recent Payment Entries for Payment History
+    page_size = 5
     try:
-        history_limit = int(frappe.form_dict.get("history_limit", 5))
+        history_page = max(1, int(frappe.form_dict.get("history_page", 1)))
     except (ValueError, TypeError):
-        history_limit = 5
+        history_page = 1
 
     payment_filters = {"party_type": "Customer", "party": context.customer_id, "docstatus": 1}
-    context.total_history_count = frappe.db.count("Payment Entry", filters=payment_filters)
-    context.history_limit = history_limit
-    context.has_more_history = False
-    
+    total_history_count = frappe.db.count("Payment Entry", filters=payment_filters)
+    total_history_pages = max(1, (total_history_count + page_size - 1) // page_size)
+    if history_page > total_history_pages:
+        history_page = total_history_pages
+
+    start = (history_page - 1) * page_size
     payment_entries = frappe.get_all(
         "Payment Entry",
         filters=payment_filters,
         fields=["name", "posting_date", "reference_no", "paid_amount", "status"],
         order_by="posting_date desc",
-        limit_page_length=history_limit + 1
+        limit_start=start,
+        limit_page_length=page_size,
     )
-    
-    if len(payment_entries) > history_limit:
-        context.has_more_history = True
-        payment_entries = payment_entries[:history_limit]
-    
+
     for pe in payment_entries:
         pe.formatted_date = formatdate(pe.posting_date, "dd MMM yy")
         pe.amount_formatted = frappe.utils.fmt_money(pe.paid_amount, precision=0)
         pe.ref_label = pe.reference_no if pe.reference_no else pe.name
         pe.status_label = "Cleared" if pe.status == "Submitted" else pe.status
-        
+
+    context.total_history_count = total_history_count
+    context.history_page = history_page
+    context.total_history_pages = total_history_pages
+    context.history_start = start + 1 if payment_entries else 0
+    context.history_end = start + len(payment_entries)
     context.payment_history = payment_entries
 
     return context

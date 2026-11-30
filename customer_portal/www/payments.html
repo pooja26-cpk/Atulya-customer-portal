@@ -3,199 +3,447 @@
 {% block portal_title %}Payments{% endblock %}
 
 {% block page_content %}
+<style>
+    #page-payments {
+        max-width: 960px;
+    }
+    #page-payments .select-all-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--neutral-600);
+        cursor: pointer;
+        user-select: none;
+    }
+    #page-payments input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--primary);
+        cursor: pointer;
+    }
+    #page-payments .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+    }
+    #page-payments table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    #page-payments thead th {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--neutral-400);
+        background: var(--neutral-50);
+        padding: 10px 20px;
+        text-align: left;
+        border-bottom: 1px solid var(--neutral-200);
+    }
+    #page-payments tbody td {
+        padding: 12px 20px;
+        font-size: 12.5px;
+        color: var(--neutral-800);
+        border-bottom: 1px solid var(--neutral-100);
+        vertical-align: middle;
+    }
+    #page-payments tbody tr:last-child td {
+        border-bottom: none;
+    }
+    #page-payments .btn-pay-online {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 500;
+        text-decoration: none;
+        background: var(--primary);
+        color: #fff;
+        margin-left: 10px;
+        transition: background 0.15s ease;
+        white-space: nowrap;
+    }
+    #page-payments .btn-pay-online:hover {
+        background: var(--primary-light);
+    }
+    #page-payments .card-info-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 20px;
+        background: var(--neutral-50);
+        border-top: 1px solid var(--neutral-100);
+        font-size: 12px;
+        color: var(--neutral-600);
+    }
+    #page-payments .pay-banner {
+        background: var(--primary);
+        color: #fff;
+        border-radius: var(--radius);
+        padding: 20px 24px;
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        box-shadow: var(--shadow-sm);
+    }
+    #page-payments .pay-banner .pb-label {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.65);
+    }
+    #page-payments .pay-banner .pb-amount {
+        font-family: 'Poppins', sans-serif;
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1.2;
+        margin: 4px 0;
+    }
+    #page-payments .pay-banner .pb-sub {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.7);
+    }
+    #page-payments .btn-pay-secure {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--accent);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 11px 22px;
+        border-radius: 8px;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+        white-space: nowrap;
+    }
+    #page-payments .btn-pay-secure:hover {
+        opacity: 0.92;
+    }
+    #page-payments .btn-pay-secure.disabled {
+        opacity: 0.55;
+        pointer-events: none;
+    }
+    #page-payments .history-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 20px;
+        border-top: 1px solid var(--neutral-100);
+        font-size: 12px;
+        color: var(--neutral-600);
+    }
+    #page-payments .pager {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+    }
+    #page-payments .pager-btn {
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--neutral-200);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--neutral-600);
+        text-decoration: none;
+        font-size: 11.5px;
+    }
+    #page-payments .pager-btn:hover:not(.disabled) {
+        background: var(--neutral-50);
+        color: var(--neutral-800);
+    }
+    #page-payments .pager-btn.disabled {
+        opacity: 0.4;
+        pointer-events: none;
+    }
+    #page-payments .bank-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 12px;
+        padding: 16px 20px;
+    }
+    #page-payments .bank-box {
+        padding: 12px 14px;
+        border: 1px solid var(--neutral-200);
+        border-radius: 8px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: var(--neutral-600);
+        background: var(--neutral-50);
+    }
+</style>
+
 <div id="page-payments">
-    <div style="margin-bottom: 24px;">
+    <div style="margin-bottom: 20px;">
         <h2 style="font-size: 18px; font-weight: 700; color: var(--neutral-800); margin: 0 0 2px 0; line-height: 1.2;">
             Make a Payment</h2>
         <div style="font-size: 12px; color: var(--neutral-400);">Clear your outstanding invoices securely</div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 360px;gap:20px">
-        <div>
-            <div class="card" style="margin-bottom:16px">
-                <div class="card-header">
-                    <h3>{{ "Order Advance Payment" if payment_type == "Order Advance" else "Select Invoices to Pay" }}
-                    </h3>
-                </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width:40px"><input type="checkbox" checked /></th>
-                            <th>{{ "Order Number" if payment_type == "Order Advance" else "Invoice" }}</th>
-                            <th>{{ "Delivery Date" if payment_type == "Order Advance" else "Due Date" }}</th>
-                            <th>Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% if unpaid_invoices %}
-                        {% for inv in unpaid_invoices %}
-                        <tr class="unpaid-inv-row" {% if loop.index > 4 %}style="display: none;"{% endif %}>
-                            <td><input type="checkbox" checked /></td>
-                            <td>
-                                <a href="/invoices/{{ inv.name }}" class="link">{{ inv.name }}</a>
-                                <div {{ 'style="font-size:10.5px;color:' ~ inv.status_color ~ '"' }}>{{ inv.display_status }}
-                                </div>
-                            </td>
-                            <td {{ 'style="color:' ~ inv.status_color ~ '"' }}>{{ inv.formatted_due_date }}</td>
-                            <td style="font-weight:600">₹{{ inv.outstanding_formatted }}
-                                <a href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ inv.name }}"
-                                    style="display:inline-block;margin-left:10px;padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;background:var(--primary);color:#fff;">Pay online</a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                        {% else %}
-                        <tr>
-                            <td colspan="4" style="padding: 20px 0; text-align: center; color: var(--neutral-400);">{{
-                                "No advance required!" if payment_type == "Order Advance" else "No outstanding
-                                invoices!" }}</td>
-                        </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
-                {% if total_invoices_count > 0 and payment_type != "Order Advance" %}
-                <div
-                    style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-top: 1px solid var(--neutral-200);">
-                    <div
-                        style="font-size: 13px; color: var(--neutral-600); display: flex; align-items: center; gap: 16px; flex: 1;">
-                        <span>Showing <strong id="inv-displayed-count" style="color: var(--neutral-800);">{{ [4, unpaid_invoices|length]|min }}</strong>
-                            of <strong style="color: var(--neutral-800);">{{ total_invoices_count }}</strong></span>
-                        <div
-                            style="height: 4px; background: var(--neutral-200); border-radius: 2px; width: 150px; overflow: hidden;">
-                            <div id="inv-progress-bar" style="height: 100%; background: var(--primary); width: 0%;"></div>
-                            <script>document.getElementById('inv-progress-bar').style.width = "{{ ([4, unpaid_invoices|length]|min / total_invoices_count * 100)|int }}%";</script>
-                        </div>
-                    </div>
 
-                    {% if unpaid_invoices|length > 4 %}
-                    <button type="button" id="btn-load-more-inv"
-                        onclick="loadMoreInvoices()"
-                        class="btn-sm"
-                        style="padding: 8px 16px; font-size: 13px; font-weight: 500; border: 1px solid var(--neutral-200); border-radius: 6px; background: #fff; color: var(--neutral-800); cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                        <i class="fa-solid fa-chevron-down" style="font-size: 11px;"></i> Load more
-                    </button>
-                    {% endif %}
-                </div>
-                
-                <script>
-                    let currentInvLimit = 4;
-                    const totalInv = parseInt("{{ total_invoices_count }}", 10);
-                    function loadMoreInvoices() {
-                        currentInvLimit += 4;
-                        const rows = document.querySelectorAll('.unpaid-inv-row');
-                        let displayed = 0;
-                        rows.forEach((row, index) => {
-                            if (index < currentInvLimit) {
-                                row.style.display = '';
-                                displayed++;
-                            }
-                        });
-                        
-                        document.getElementById('inv-displayed-count').innerText = displayed;
-                        document.getElementById('inv-progress-bar').style.width = Math.round((displayed / totalInv) * 100) + '%';
-                        
-                        if (displayed >= totalInv) {
-                            document.getElementById('btn-load-more-inv').style.display = 'none';
-                        }
-                    }
-                </script>
-                {% endif %}
-            </div>
-            <div class="card">
-                <div class="card-header">
-                    <h3>Pay Online</h3>
-                </div>
-                <div class="card-body">
-                    <p style="margin:0 0 4px 0;font-size:13px;color:var(--neutral-600)">
-                        Use the <strong>Pay online</strong> button next to an invoice to pay securely by UPI, debit/credit card or net banking.
-                    </p>
-                    {% if bank_accounts %}
-                    <div style="margin-top:16px;font-size:12px;font-weight:600;color:var(--neutral-800)">Prefer NEFT / RTGS? Transfer to:</div>
-                    {% for ba in bank_accounts %}
-                    <div style="margin-top:8px;padding:12px 14px;border:1px solid var(--neutral-200);border-radius:8px;font-size:12.5px;line-height:1.7;color:var(--neutral-600)">
-                        <div><strong style="color:var(--neutral-800)">{{ ba.account_name }}</strong></div>
-                        {% if ba.bank_name %}<div>Bank: {{ ba.bank_name }}</div>{% endif %}
-                        {% if ba.bank_account_no %}<div>A/c No: {{ ba.bank_account_no }}</div>{% endif %}
-                        {% if ba.ifsc_code %}<div>IFSC: {{ ba.ifsc_code }}</div>{% endif %}
-                    </div>
-                    {% endfor %}
-                    {% endif %}
-                </div>
-            </div>
-            </div>
+    <!-- Outstanding Invoices / Advance Card -->
+    <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header">
+            <h3>{{ "Order Advance Payment" if payment_type == "Order Advance" else "Select Invoices to Pay" }}</h3>
+            {% if unpaid_invoices %}
+            <label class="select-all-label">
+                <input type="checkbox" id="select-all-invoices" checked onchange="toggleAllInvoices(this.checked)" />
+                <span>Select all</span>
+            </label>
+            {% endif %}
         </div>
-        <div>
-            <div class="pay-summary">
-                <div class="ps-label">Total Outstanding</div>
-                <div class="ps-amount">₹{{ total_outstanding }}</div>
-                <div style="font-size:12px;color:rgba(255,255,255,0.65);margin-bottom:14px">{{ total_invoices_count }}
-                    {{ "orders" if payment_type == "Order Advance" else "invoices" }} found</div>
-                {% if unpaid_invoices|length == 1 %}
-                <a class="btn-lg" style="display:block;text-align:center;background:var(--accent);color:#fff;width:100%;border-radius:8px;text-decoration:none"
-                    href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ unpaid_invoices[0].name }}">Pay ₹{{ total_outstanding }} securely</a>
-                {% else %}
-                <div style="font-size:12px;color:rgba(255,255,255,0.75)">Use “Pay online” next to an invoice to pay it.</div>
-                {% endif %}
-            </div>
-            <div class="card">
-                <div class="card-header">
-                    <h3>Payment History</h3>
-                </div>
-                <div class="card-body" style="padding:0">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Ref</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% if payment_history %}
-                            {% for pe in payment_history %}
-                            <tr>
-                                <td>{{ pe.formatted_date }}</td>
-                                <td>{{ pe.ref_label }}</td>
-                                <td>₹{{ pe.amount_formatted }}</td>
-                                <td><span class="badge paid">{{ pe.status_label }}</span></td>
-                            </tr>
-                            {% endfor %}
-                            {% else %}
-                            <tr>
-                                <td colspan="4" style="padding: 20px 0; text-align: center; color: var(--neutral-400);">
-                                    No past payments found.</td>
-                            </tr>
-                            {% endif %}
-                        </tbody>
-                    </table>
-                    {% if total_history_count > 0 %}
-                    <div
-                        style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--neutral-200);">
-                        <div
-                            style="font-size: 11.5px; color: var(--neutral-600); display: flex; align-items: center; gap: 12px; flex: 1;">
-                            <span>Showing <strong style="color: var(--neutral-800);">{{ payment_history|length
-                                    }}</strong> of <strong style="color: var(--neutral-800);">{{ total_history_count
-                                    }}</strong></span>
-                            <div
-                                style="height: 4px; background: var(--neutral-200); border-radius: 2px; width: 60px; overflow: hidden;">
-                                <div id="history-progress-bar" style="height: 100%; background: var(--primary); width: 0%;"></div>
-                                <script>document.getElementById('history-progress-bar').style.width = "{{ (payment_history|length / total_history_count * 100)|int }}%";</script>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:44px"></th>
+                        <th>{{ "Order Number" if payment_type == "Order Advance" else "Invoice" }}</th>
+                        <th>{{ "Delivery Date" if payment_type == "Order Advance" else "Due Date" }}</th>
+                        <th style="text-align:right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if unpaid_invoices %}
+                    {% for inv in unpaid_invoices %}
+                    <tr class="unpaid-inv-row" {% if loop.index > 6 %}style="display:none;"{% endif %}>
+                        <td>
+                            <input type="checkbox"
+                                class="inv-checkbox"
+                                checked
+                                data-dn="{{ inv.name }}"
+                                data-dt="{{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}"
+                                data-amount="{{ inv.outstanding_amount }}"
+                                onchange="recalcPaymentSummary()" />
+                        </td>
+                        <td>
+                            <div>
+                                <a href="/invoices/{{ inv.name }}" class="link">{{ inv.name }}</a>
                             </div>
-                        </div>
-
-                        {% if has_more_history %}
-                        <button type="button"
-                            id="load-more-btn"
-                            onclick="let u = new window.URL(window.location.href); u.searchParams.set('history_limit', '{{ history_limit + 5 }}'); u.hash = 'load-more-btn'; window.location.assign(u.toString());"
-                            class="btn-sm"
-                            style="padding: 6px 12px; font-size: 11.5px; font-weight: 500; border: 1px solid var(--neutral-200); border-radius: 4px; background: #fff; color: var(--neutral-800); cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                            <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i> Load more
-                        </button>
-                        {% endif %}
-                    </div>
+                            <div style="margin-top:4px;">
+                                {% if inv.is_overdue %}
+                                <span class="badge unpaid">{{ inv.display_status }}</span>
+                                {% elif inv.status == "Partly Paid" %}
+                                <span class="badge partial">{{ inv.display_status }}</span>
+                                {% else %}
+                                <span class="badge draft">{{ inv.display_status }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td style="{% if inv.is_overdue %}color:var(--danger);font-weight:500;{% endif %}">
+                            {{ inv.formatted_due_date }}
+                        </td>
+                        <td style="text-align:right;font-weight:600;white-space:nowrap;">
+                            <span>₹{{ inv.outstanding_formatted }}</span>
+                            <a href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ inv.name }}"
+                                class="btn-pay-online">Pay online</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="padding:24px 20px;text-align:center;color:var(--neutral-400);">
+                            {{ "No advance required!" if payment_type == "Order Advance" else "No outstanding invoices!" }}
+                        </td>
+                    </tr>
                     {% endif %}
-                </div>
-            </div>
+                </tbody>
+            </table>
+        </div>
+
+        {% if unpaid_invoices|length > 6 and payment_type != "Order Advance" %}
+        <div class="history-footer">
+            <span>Showing <strong id="inv-displayed-count" style="color:var(--neutral-800);">{{ [6, unpaid_invoices|length]|min }}</strong> of <strong style="color:var(--neutral-800);">{{ total_invoices_count }}</strong></span>
+            <button type="button" id="btn-load-more-inv" onclick="loadMoreInvoices()"
+                style="padding:6px 14px;font-size:12px;font-weight:500;border:1px solid var(--neutral-200);border-radius:6px;background:#fff;color:var(--neutral-800);cursor:pointer;">
+                <i class="fa-solid fa-chevron-down" style="font-size:10px;margin-right:4px;"></i> Show more
+            </button>
+        </div>
+        {% endif %}
+
+        <div class="card-info-note">
+            <i class="fa-solid fa-circle-info" style="color:var(--neutral-400);font-size:13px;"></i>
+            <span>Use the <strong>Pay online</strong> button next to an invoice to pay securely by UPI, debit/credit card or net banking.</span>
         </div>
     </div>
+
+    <!-- Total Outstanding Banner -->
+    <div class="pay-banner">
+        <div>
+            <div class="pb-label">Total Outstanding</div>
+            <div class="pb-amount" id="banner-total-amount">₹{{ total_outstanding }}</div>
+            <div class="pb-sub" id="banner-selected-label">
+                {{ total_invoices_count }} {{ ("order" if total_invoices_count == 1 else "orders") if payment_type == "Order Advance" else ("invoice" if total_invoices_count == 1 else "invoices") }} selected
+            </div>
+        </div>
+        <div>
+            {% if unpaid_invoices %}
+            <a id="banner-pay-btn"
+                class="btn-pay-secure"
+                href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ unpaid_invoices[0].name }}">
+                Pay ₹{{ total_outstanding }} securely
+            </a>
+            {% else %}
+            <span class="btn-pay-secure disabled">All invoices cleared</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if bank_accounts %}
+    <!-- Optional NEFT / RTGS Bank Details -->
+    <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header">
+            <h3>Prefer NEFT / RTGS? Bank Transfer Details</h3>
+        </div>
+        <div class="bank-grid">
+            {% for ba in bank_accounts %}
+            <div class="bank-box">
+                <div><strong style="color:var(--neutral-800)">{{ ba.account_name }}</strong></div>
+                {% if ba.bank_name %}<div>Bank: {{ ba.bank_name }}</div>{% endif %}
+                {% if ba.bank_account_no %}<div>A/c No: {{ ba.bank_account_no }}</div>{% endif %}
+                {% if ba.ifsc_code %}<div>IFSC: {{ ba.ifsc_code }}</div>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Payment History Card -->
+    <div class="card" id="payment-history">
+        <div class="card-header">
+            <h3>Payment History</h3>
+            {% if total_history_count > 0 %}
+            <span style="font-size:12px;color:var(--neutral-400);">
+                Showing {{ history_start }}–{{ history_end }} of {{ total_history_count }}
+            </span>
+            {% endif %}
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Reference</th>
+                        <th style="text-align:right">Amount</th>
+                        <th style="text-align:right">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if payment_history %}
+                    {% for pe in payment_history %}
+                    <tr>
+                        <td>{{ pe.formatted_date }}</td>
+                        <td style="font-weight:500;">{{ pe.ref_label }}</td>
+                        <td style="text-align:right;font-weight:600;">₹{{ pe.amount_formatted }}</td>
+                        <td style="text-align:right;">
+                            <span class="badge paid">{{ pe.status_label }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="padding:24px 20px;text-align:center;color:var(--neutral-400);">
+                            No past payments found.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_history_count > 0 %}
+        <div class="history-footer">
+            <span>Showing {{ history_start }}–{{ history_end }} of {{ total_history_count }}</span>
+            <div class="pager">
+                <a class="pager-btn {% if history_page <= 1 %}disabled{% endif %}"
+                    href="?history_page={{ history_page - 1 }}#payment-history" aria-label="Previous page">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </a>
+                <span style="font-weight:600;color:var(--neutral-800);">{{ history_page }} / {{ total_history_pages }}</span>
+                <a class="pager-btn {% if history_page >= total_history_pages %}disabled{% endif %}"
+                    href="?history_page={{ history_page + 1 }}#payment-history" aria-label="Next page">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
 </div>
+
+<script>
+    let currentInvLimit = 6;
+    const totalInvCount = parseInt("{{ total_invoices_count or 0 }}", 10);
+
+    function loadMoreInvoices() {
+        currentInvLimit += 6;
+        const rows = document.querySelectorAll('.unpaid-inv-row');
+        let displayed = 0;
+        rows.forEach((row, idx) => {
+            if (idx < currentInvLimit) {
+                row.style.display = '';
+                displayed++;
+            }
+        });
+        const countEl = document.getElementById('inv-displayed-count');
+        if (countEl) countEl.innerText = displayed;
+        if (displayed >= totalInvCount) {
+            const btn = document.getElementById('btn-load-more-inv');
+            if (btn) btn.style.display = 'none';
+        }
+    }
+
+    function formatINR(num) {
+        return Math.round(num).toLocaleString('en-IN');
+    }
+
+    function toggleAllInvoices(checked) {
+        document.querySelectorAll('.inv-checkbox').forEach(cb => {
+            cb.checked = checked;
+        });
+        recalcPaymentSummary();
+    }
+
+    function recalcPaymentSummary() {
+        const boxes = Array.from(document.querySelectorAll('.inv-checkbox'));
+        const checked = boxes.filter(cb => cb.checked);
+        const selectAll = document.getElementById('select-all-invoices');
+        if (selectAll) {
+            selectAll.checked = boxes.length > 0 && checked.length === boxes.length;
+        }
+
+        const total = checked.reduce((sum, cb) => sum + (parseFloat(cb.dataset.amount) || 0), 0);
+        const formatted = formatINR(total);
+        const isAdvance = "{{ payment_type }}" === "Order Advance";
+        const noun = checked.length === 1
+            ? (isAdvance ? "order" : "invoice")
+            : (isAdvance ? "orders" : "invoices");
+
+        const amountEl = document.getElementById('banner-total-amount');
+        const labelEl = document.getElementById('banner-selected-label');
+        const payBtn = document.getElementById('banner-pay-btn');
+
+        if (amountEl) amountEl.innerText = '₹' + formatted;
+        if (labelEl) labelEl.innerText = `${checked.length} ${noun} selected`;
+
+        if (payBtn) {
+            if (checked.length === 0) {
+                payBtn.classList.add('disabled');
+                payBtn.innerText = 'Select an invoice to pay';
+                payBtn.removeAttribute('href');
+            } else {
+                const first = checked[0];
+                payBtn.classList.remove('disabled');
+                payBtn.innerText = `Pay ₹${formatted} securely`;
+                payBtn.href = `/pay-online?dt=${encodeURIComponent(first.dataset.dt)}&dn=${encodeURIComponent(first.dataset.dn)}`;
+            }
+        }
+    }
+</script>
 {% endblock %}

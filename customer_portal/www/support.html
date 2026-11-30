@@ -53,24 +53,21 @@
                     </tbody>
                 </table>
                 {% if total_tickets_count > 0 %}
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 0 0 0; border-top: 1px solid var(--neutral-200); margin-top: 8px;">
-                    <div style="font-size: 11.5px; color: var(--neutral-600); display: flex; align-items: center; gap: 12px; flex: 1;">
-                        <span>Showing <strong style="color: var(--neutral-800);">{{ open_tickets|length }}</strong> of <strong style="color: var(--neutral-800);">{{ total_tickets_count }}</strong></span>
-                        <div style="height: 4px; background: var(--neutral-200); border-radius: 2px; width: 60px; overflow: hidden;">
-                            <div id="support-progress-bar" style="height: 100%; background: var(--primary); width: 0%;"></div>
-                            <script>document.getElementById('support-progress-bar').style.width = "{{ (open_tickets|length / total_tickets_count * 100)|int }}%";</script>
-                        </div>
+                <div class="pager-footer" style="padding: 12px 0 0 0; margin-top: 8px;">
+                    <span>Showing <strong style="color: var(--neutral-800);">{{ page_start }}–{{ page_end }}</strong> of <strong style="color: var(--neutral-800);">{{ total_tickets_count }}</strong></span>
+                    <div class="pager">
+                        <button type="button" class="pager-btn" {% if page <= 1 %}disabled{% endif %}
+                            onclick="let u = new window.URL(window.location.href); u.searchParams.set('page', '{{ page - 1 }}'); portalNavigate(u.pathname + u.search);"
+                            aria-label="Previous page">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <span class="pager-info">{{ page }} / {{ total_pages }}</span>
+                        <button type="button" class="pager-btn" {% if page >= total_pages %}disabled{% endif %}
+                            onclick="let u = new window.URL(window.location.href); u.searchParams.set('page', '{{ page + 1 }}'); portalNavigate(u.pathname + u.search);"
+                            aria-label="Next page">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
                     </div>
-                    
-                    {% if has_more_tickets %}
-                    <button type="button"
-                        id="load-more-btn"
-                        onclick="let u = new window.URL(window.location.href); u.searchParams.set('ticket_limit', '{{ ticket_limit + 5 }}'); u.hash = 'load-more-btn'; window.location.assign(u.toString());"
-                        class="btn-sm"
-                        style="padding: 6px 12px; font-size: 11.5px; font-weight: 500; border: 1px solid var(--neutral-200); border-radius: 4px; background: #fff; color: var(--neutral-800); cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                        <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i> Load more
-                    </button>
-                    {% endif %}
                 </div>
                 {% endif %}
             </div>

@@ -12,10 +12,11 @@ def get_context(context):
     time_filter = frappe.form_dict.get("time", "all_time")
     date_filter = frappe.form_dict.get("date", "")
     
+    page_size = 10
     try:
-        limit = int(frappe.form_dict.get("limit", 10))
+        page = max(1, int(frappe.form_dict.get("page", 1)))
     except (ValueError, TypeError):
-        limit = 10
+        page = 1
 
     filters = {"customer": context.customer_id, "docstatus": 1}
     
@@ -35,53 +36,71 @@ def get_context(context):
             current_year = datetime.now().year
             filters["posting_date"] = ["between", [f"{current_year}-01-01", f"{current_year}-12-31"]]
 
-    context.limit = limit
-    context.has_more = False
     if search_q:
         or_filters = [
             ["name", "like", f"%{search_q}%"],
             ["lr_no", "like", f"%{search_q}%"]
         ]
-        context.total_count = len(frappe.get_all("Delivery Note", filters=filters, or_filters=or_filters, pluck="name"))
-        delivery_notes = frappe.get_all(
-            "Delivery Note",
-            filters=filters,
-            or_filters=or_filters,
-            fields=["name", "posting_date", "transporter", "lr_no", "status", "lr_date"],
-            order_by="posting_date desc",
-            limit_page_length=limit + 1
-        )
+        total_count = len(frappe.get_all("Delivery Note", filters=filters, or_filters=or_filters, pluck="name"))
     else:
-        context.total_count = frappe.db.count("Delivery Note", filters=filters)
-        delivery_notes = frappe.get_all(
-            "Delivery Note",
-            filters=filters,
-            fields=["name", "posting_date", "transporter", "lr_no", "status", "lr_date"],
-            order_by="posting_date desc",
-            limit_page_length=limit + 1
-        )
-    
-    if len(delivery_notes) > limit:
-        context.has_more = True
-        delivery_notes = delivery_notes[:limit]
+        or_filters = None
+        total_count = frappe.db.count("Delivery Note", filters=filters)
+
+    total_pages = max(1, (total_count + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * page_size
+
+    delivery_notes = frappe.get_all(
+        "Delivery Note",
+        filters=filters,
+        or_filters=or_filters,
+        fields=["name", "posting_date", "transporter", "lr_no", "status", "lr_date"],
+        order_by="posting_date desc",
+        limit_start=start,
+        limit_page_length=page_size
+    )
+
+    context.total_count = total_count
+    context.page = page
+    context.total_pages = total_pages
+    context.page_start = start + 1 if delivery_notes else 0
+    context.page_end = start + len(delivery_notes)
+
+    dn_names = [d.name for d in delivery_notes]
+    dn_items_count_map = {}
+    dn_so_map = {}
+    so_delivery_date_map = {}
+    if dn_names:
+        for row in frappe.get_all(
+            "Delivery Note Item",
+            filters={"parent": ["in", dn_names]},
+            fields=["parent", "against_sales_order"],
+        ):
+            dn_items_count_map[row.parent] = dn_items_count_map.get(row.parent, 0) + 1
+            if row.against_sales_order and row.parent not in dn_so_map:
+                dn_so_map[row.parent] = row.against_sales_order
+
+        so_refs = list(set(dn_so_map.values()))
+        if so_refs:
+            for so in frappe.get_all(
+                "Sales Order",
+                filters={"name": ["in", so_refs]},
+                fields=["name", "delivery_date"],
+            ):
+                if so.delivery_date:
+                    so_delivery_date_map[so.name] = so.delivery_date
 
     for dn in delivery_notes:
         dn.date = formatdate(dn.posting_date, "dd MMM yyyy")
-        
-        # Count items
-        items_count = frappe.db.count("Delivery Note Item", {"parent": dn.name})
-        dn.total_items = f"{items_count} items"
-
-        # Get Sales Order reference
-        so_ref = frappe.db.get_value("Delivery Note Item", {"parent": dn.name}, "against_sales_order")
+        dn.total_items = f"{dn_items_count_map.get(dn.name, 0)} items"
+        so_ref = dn_so_map.get(dn.name)
         dn.order_ref = so_ref if so_ref else "—"
 
-        # Set ETA based on lr_date or Sales Order delivery_date
         if dn.lr_date:
             dn.eta = formatdate(dn.lr_date, "dd MMM yyyy")
-        elif so_ref:
-            so_delivery_date = frappe.db.get_value("Sales Order", so_ref, "delivery_date")
-            dn.eta = formatdate(so_delivery_date, "dd MMM yyyy") if so_delivery_date else "—"
+        elif so_ref and so_delivery_date_map.get(so_ref):
+            dn.eta = formatdate(so_delivery_date_map[so_ref], "dd MMM yyyy")
         else:
             dn.eta = "—"
         

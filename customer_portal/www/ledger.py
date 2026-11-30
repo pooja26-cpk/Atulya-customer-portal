@@ -19,13 +19,11 @@ def get_context(context):
     from_date = frappe.form_dict.get('from_date')
     to_date = frappe.form_dict.get('to_date')
     
+    page_size = 10
     try:
-        limit = int(frappe.form_dict.get("limit", 10))
+        page = max(1, int(frappe.form_dict.get("page", 1)))
     except (ValueError, TypeError):
-        limit = 10
-
-    context.limit = limit
-    context.has_more = False
+        page = 1
 
     filters = {
         "party_type": "Customer",
@@ -39,14 +37,20 @@ def get_context(context):
     elif to_date:
         filters["posting_date"] = ["<=", to_date]
         
-    context.total_count = frappe.db.count("GL Entry", filters=filters)
-    
+    total_count = frappe.db.count("GL Entry", filters=filters)
+    total_pages = max(1, (total_count + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * page_size
+
     # Get ledger data
-    ledger_entries = get_ledger_entries(customer, from_date, to_date, limit=limit + 1)
-    
-    if len(ledger_entries) > limit:
-        context.has_more = True
-        ledger_entries = ledger_entries[:limit]
+    ledger_entries = get_ledger_entries(customer, from_date, to_date, limit=page_size, start=start)
+
+    context.total_count = total_count
+    context.page = page
+    context.total_pages = total_pages
+    context.page_start = start + 1 if ledger_entries else 0
+    context.page_end = start + len(ledger_entries)
     
     # Calculate totals
     total_debit = sum(entry['debit'] for entry in ledger_entries)
@@ -106,7 +110,7 @@ def get_customer_id():
     except:
         return None
 
-def get_ledger_entries(customer, from_date=None, to_date=None, limit=50):
+def get_ledger_entries(customer, from_date=None, to_date=None, limit=50, start=0):
     """Get GL entries for customer"""
     filters = {
         "party_type": "Customer",
@@ -125,6 +129,7 @@ def get_ledger_entries(customer, from_date=None, to_date=None, limit=50):
         filters=filters,
         fields=["name", "posting_date", "account", "debit", "credit", "voucher_no", "voucher_type"],
         order_by="posting_date desc, name desc",
+        limit_start=start,
         limit_page_length=limit)
     
     return entries

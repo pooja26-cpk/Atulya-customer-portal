@@ -11,26 +11,32 @@ def get_context(context):
         context.open_tickets = []
         return context
         
+    page_size = 15
     try:
-        ticket_limit = int(frappe.form_dict.get("ticket_limit", 15))
+        page = max(1, int(frappe.form_dict.get("page", 1)))
     except (ValueError, TypeError):
-        ticket_limit = 15
+        page = 1
 
-    context.ticket_limit = ticket_limit
-    context.has_more_tickets = False
-    context.total_tickets_count = frappe.db.count("Customer Support Request", filters={"customer": context.customer_id})
-    
+    total_tickets_count = frappe.db.count("Customer Support Request", filters={"customer": context.customer_id})
+    total_pages = max(1, (total_tickets_count + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * page_size
+
     issues = frappe.get_all(
         "Customer Support Request",
         filters={"customer": context.customer_id},
         fields=["name", "subject", "status", "creation"],
         order_by="creation desc",
-        limit_page_length=ticket_limit + 1
+        limit_start=start,
+        limit_page_length=page_size
     )
-    
-    if len(issues) > ticket_limit:
-        context.has_more_tickets = True
-        issues = issues[:ticket_limit]
+
+    context.total_tickets_count = total_tickets_count
+    context.page = page
+    context.total_pages = total_pages
+    context.page_start = start + 1 if issues else 0
+    context.page_end = start + len(issues)
 
     for issue in issues:
         issue.formatted_date = formatdate(issue.creation, "dd MMM yy")
