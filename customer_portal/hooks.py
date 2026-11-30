@@ -221,8 +221,10 @@ doc_events = {
 # Request Events
 # ----------------
 # Enable to restrict each subdomain to specific roles (see access.py):
-# before_request = ["customer_portal.access.check_host_access"]
+before_request = ["customer_portal.access.check_host_access"]
 # after_request = ["customer_portal.utils.after_request"]
+
+on_session_creation = "customer_portal.sso.on_session_creation"
 
 # Job Events
 # ----------
