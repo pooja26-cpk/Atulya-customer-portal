@@ -30,33 +30,117 @@ def search_items(query=""):
         items = frappe.get_all("Item", filters={"disabled": 0, "is_sales_item": 1, "item_name": ["like", f"%{query}%"]}, fields=["item_code", "item_name"], limit=20)
     return items
 
+def _get_company():
+    return (frappe.defaults.get_user_default("Company")
+            or frappe.db.get_single_value("Global Defaults", "default_company"))
+
+
+class _as_admin:
+    """Pricing engine reads Item / Pricing Rule / Promotional Scheme, portal users cannot.
+    Customer is already verified by _get_customer() before this is used."""
+    def __enter__(self):
+        self._user = frappe.session.user
+        frappe.set_user("Administrator")
+    def __exit__(self, *a):
+        frappe.set_user(self._user)
+
+
+def _build_pricing_doc(cust, items, order_date=None):
+    """Unsaved Sales Order run through ERPNext's own engine, so Item Price,
+    Pricing Rule and Promotional Scheme (it generates Pricing Rules) all apply,
+    exactly like the desk Sales Order / Sales Invoice form."""
+    so = frappe.new_doc("Sales Order")
+    so.customer = cust
+    so.company = _get_company()
+    so.transaction_date = order_date or frappe.utils.nowdate()
+    so.delivery_date = so.transaction_date
+
+    default_tax_template = frappe.db.get_value("Sales Taxes and Charges Template", {"is_default": 1})
+    if default_tax_template:
+        so.taxes_and_charges = default_tax_template
+
+    for it in items:
+        row = {"item_code": it.get("item_code"), "qty": float(it.get("qty") or 0), "delivery_date": so.delivery_date}
+        if it.get("uom"):
+            row["uom"] = it.get("uom")
+        so.append("items", row)
+
+    so.flags.ignore_permissions = True
+    so.run_method("set_missing_values")
+    so.run_method("calculate_taxes_and_totals")
+
+    # transaction level rules (e.g. discount on grand total / qty slab on whole doc)
+    try:
+        from erpnext.accounts.doctype.pricing_rule.utils import apply_pricing_rule_on_transaction
+        apply_pricing_rule_on_transaction(so)
+        so.run_method("calculate_taxes_and_totals")
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "Portal: transaction pricing rule preview")
+    return so
+
+
 @frappe.whitelist()
-def get_item_details(item_code):
-    cust = _get_customer() # Security check
+def get_order_pricing(order_data):
+    """Live price preview for the New Order page. Rate is never taken from the browser."""
+    cust = _get_customer()  # Security check
+    if isinstance(order_data, str):
+        order_data = json.loads(order_data)
+
+    lines = [i for i in (order_data.get("items") or []) if i.get("item_code") and float(i.get("qty") or 0) > 0]
+    if not lines:
+        return {"items": [], "free_items": [], "taxes": [], "net_total": 0, "total_taxes": 0, "grand_total": 0}
+
+    with _as_admin():
+        so = _build_pricing_doc(cust, lines, order_data.get("order_date"))
+
+    paid, free = [], []
+    for d in so.items:
+        row = {
+            "item_code": d.item_code,
+            "item_name": d.item_name,
+            "qty": d.qty,
+            "uom": d.uom,
+            "price_list_rate": d.price_list_rate or 0,
+            "discount_percentage": d.discount_percentage or 0,
+            "discount_amount": d.discount_amount or 0,
+            "rate": d.rate or 0,
+            "amount": d.amount or 0,
+            "pricing_rules": d.pricing_rules or "",
+        }
+        (free if d.is_free_item else paid).append(row)
+
+    return {
+        "items": paid,  # same order as the lines sent
+        "free_items": free,
+        "taxes": [{"description": t.description, "amount": t.tax_amount} for t in so.get("taxes", [])],
+        "net_total": so.net_total or so.total or 0,
+        "total_taxes": so.total_taxes_and_charges or 0,
+        "discount_amount": so.discount_amount or 0,
+        "grand_total": so.grand_total or 0,
+    }
+
+
+@frappe.whitelist()
+def get_item_details(item_code, qty=1, uom=None):
+    cust = _get_customer()  # Security check
     item = frappe.get_doc("Item", item_code)
-    
-    # Get Customer Default Price List
-    price_list = frappe.db.get_value("Customer", cust, "default_price_list")
-    if not price_list:
-        price_list = frappe.db.get_value("Selling Settings", None, "selling_price_list")
-        
-    rate = 0
-    if price_list:
-        rate = frappe.db.get_value("Item Price", {"item_code": item_code, "price_list": price_list, "selling": 1}, "price_list_rate") or 0
-        
+
+    with _as_admin():
+        so = _build_pricing_doc(cust, [{"item_code": item_code, "qty": qty or 1, "uom": uom}])
+    row = so.items[0] if so.items else None
+    rate = (row.rate if row else 0) or 0
+
     if not rate:
-        # Fallback to any selling price
-        rate = frappe.db.get_value("Item Price", {"item_code": item_code, "selling": 1}, "price_list_rate") or 0
-        
-    if not rate:
-        # Fallback to standard rate if available on Item
-        rate = getattr(item, "standard_rate", 0)
+        # last resort, no Item Price and no pricing rule matched
+        rate = getattr(item, "standard_rate", 0) or 0
 
     return {
         "item_code": item.item_code,
         "description": item.description or item.item_name,
         "uom": item.stock_uom,
-        "rate": rate
+        "rate": rate,
+        "price_list_rate": (row.price_list_rate if row else 0) or 0,
+        "discount_percentage": (row.discount_percentage if row else 0) or 0,
     }
 
 @frappe.whitelist()
@@ -82,6 +166,7 @@ def place_order(order_data, save_draft=0):
         
     so = frappe.new_doc("Sales Order")
     so.customer = cust
+    so.company = _get_company()
     so.transaction_date = order_data.get("order_date")
     so.delivery_date = order_data.get("expected_delivery")
     so.customer_address = order_data.get("billing_address")
@@ -98,8 +183,8 @@ def place_order(order_data, save_draft=0):
         so.append("items", {
             "item_code": item.get("item_code"),
             "qty": item.get("qty"),
-            "uom": item.get("uom"),
-            "rate": item.get("rate")
+            "uom": item.get("uom")
+            # no rate: Item Price / Pricing Rule / Promotional Scheme applied by ERPNext on insert
         })
         
     if not so.get("items"):

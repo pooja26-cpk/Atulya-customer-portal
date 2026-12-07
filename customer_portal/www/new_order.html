@@ -158,10 +158,11 @@
         <div class="li-foot">
             <button type="button" class="li-add" onclick="addLineItem(true)"><i class="fa-solid fa-plus" style="font-size:11px;"></i> Add item</button>
         </div>
+        <div id="free_items_box" style="display:none; padding:12px 20px; font-size:12.5px; color:var(--neutral-600); border-top:1px solid var(--neutral-200);"></div>
         <div class="li-totals">
             <dl>
                 <div class="r"><dt style="font-weight:400;">Subtotal</dt><dd id="subtotal_val" style="margin:0;">₹0.00</dd></div>
-                <div class="r"><dt style="font-weight:400;">GST (18%)</dt><dd id="gst_val" style="margin:0;">₹0.00</dd></div>
+                <div class="r"><dt style="font-weight:400;">Taxes &amp; Charges</dt><dd id="gst_val" style="margin:0;">₹0.00</dd></div>
                 <div class="r total"><dt style="font-weight:600;">Total</dt><dd id="total_val" style="margin:0;color:var(--primary);">₹0.00</dd></div>
             </dl>
         </div>
@@ -178,34 +179,91 @@
         let dateInput = document.getElementById('order_date');
         if (dateInput) {
             dateInput.valueAsDate = new Date();
+            dateInput.addEventListener('change', schedulePricing);
         }
         addLineItem(false);
     });
     
     function calculateTotals() {
+        // instant local subtotal only; tax, discounts and grand total come from the server (refreshPricing)
         let subtotal = 0;
         document.querySelectorAll('.amount-input').forEach(input => {
-            let val = parseFloat(input.value) || 0;
-            subtotal += val;
+            subtotal += parseFloat(input.value) || 0;
         });
-        
-        let gst = subtotal * 0.18;
-        let total = subtotal + gst;
-        
-        document.getElementById('subtotal_val').innerText = '₹' + subtotal.toFixed(2);
-        document.getElementById('gst_val').innerText = '₹' + gst.toFixed(2);
-        document.getElementById('total_val').innerText = '₹' + total.toFixed(2);
+        document.getElementById('subtotal_val').innerText = '\u20b9' + subtotal.toFixed(2);
     }
-    
+
     function updateRowAmount(rowId) {
         let qty = parseFloat(document.getElementById('qty_' + rowId).value) || 0;
         let rate = parseFloat(document.getElementById('rate_' + rowId).value) || 0;
-        let amount = qty * rate;
-        
-        let amountInput = document.getElementById('amount_' + rowId);
-        amountInput.value = amount.toFixed(2);
-        
+        document.getElementById('amount_' + rowId).value = (qty * rate).toFixed(2);
         calculateTotals();
+        schedulePricing();
+    }
+
+    // ---------- Server pricing: Item Price + Pricing Rule + Promotional Scheme ----------
+    let pricingTimer = null, pricingSeq = 0;
+    function schedulePricing() {
+        clearTimeout(pricingTimer);
+        pricingTimer = setTimeout(refreshPricing, 350);
+    }
+
+    function money(v) { return '\u20b9' + (parseFloat(v) || 0).toFixed(2); }
+
+    function refreshPricing() {
+        let rows = [];
+        document.querySelectorAll('#line-items-body tr').forEach(tr => {
+            let id = tr.id.replace('row_', '');
+            let code = document.getElementById('item_code_' + id);
+            let qty = parseFloat(document.getElementById('qty_' + id).value) || 0;
+            if (code && code.value && qty > 0) {
+                rows.push({ id: id, item_code: code.value, qty: qty, uom: document.getElementById('uom_' + id).value });
+            }
+        });
+        let box = document.getElementById('free_items_box');
+        if (!rows.length) {
+            box.style.display = 'none';
+            document.getElementById('gst_val').innerText = money(0);
+            document.getElementById('total_val').innerText = money(0);
+            return;
+        }
+        let seq = ++pricingSeq;
+        frappe.call({
+            method: 'customer_portal.api.orders.get_order_pricing',
+            args: { order_data: JSON.stringify({
+                order_date: document.getElementById('order_date').value,
+                items: rows.map(r => ({ item_code: r.item_code, qty: r.qty, uom: r.uom }))
+            }) },
+            callback: function(r) {
+                if (seq !== pricingSeq || !r.message) return;   // stale response
+                let d = r.message;
+                rows.forEach((row, i) => {
+                    let it = d.items[i];
+                    if (!it) return;
+                    document.getElementById('rate_' + row.id).value = (parseFloat(it.rate) || 0).toFixed(2);
+                    document.getElementById('amount_' + row.id).value = (parseFloat(it.amount) || 0).toFixed(2);
+                    let tag = document.getElementById('disc_' + row.id);
+                    if (tag) {
+                        if (it.discount_percentage > 0 || it.discount_amount > 0 || (it.price_list_rate && it.price_list_rate > it.rate)) {
+                            let off = it.discount_percentage > 0 ? (parseFloat(it.discount_percentage).toFixed(2) + '% off') : (money(it.price_list_rate - it.rate) + ' off');
+                            tag.innerHTML = '<s>' + money(it.price_list_rate) + '</s> ' + esc(off);
+                            tag.style.display = 'block';
+                        } else {
+                            tag.style.display = 'none';
+                        }
+                    }
+                });
+                if (d.free_items && d.free_items.length) {
+                    box.innerHTML = '<b>Free items (promotion):</b> ' + d.free_items.map(f => esc(f.qty + ' x ' + f.item_code + (f.item_name ? ' - ' + f.item_name : ''))).join(', ');
+                    box.style.display = 'block';
+                } else {
+                    box.style.display = 'none';
+                }
+                document.getElementById('subtotal_val').innerText = money(d.net_total);
+                document.getElementById('gst_val').innerText = money(d.total_taxes);
+                document.getElementById('total_val').innerText = money(d.grand_total);
+            }
+        });
     }
 
     let searchTimeout;
@@ -249,7 +307,7 @@
                     document.getElementById('uom_' + rowId).value = r.message.uom || 'Nos';
                     document.getElementById('rate_' + rowId).value = (parseFloat(r.message.rate) || 0).toFixed(2);
                     document.getElementById('qty_' + rowId).value = 1;
-                    updateRowAmount(rowId);
+                    updateRowAmount(rowId);   // also triggers full server pricing
                 }
             }
         });
@@ -378,7 +436,7 @@
                 </div>
             </td>
             <td class="c-desc" data-label="Description"><input type="text" id="desc_${n}" class="li-input" placeholder="Description" aria-label="Description"></td>
-            <td class="c-unit" data-label="Unit"><select id="uom_${n}" class="li-input" aria-label="Unit">${UOM_OPTIONS}</select></td>
+            <td class="c-unit" data-label="Unit"><select id="uom_${n}" class="li-input" aria-label="Unit" onchange="schedulePricing()">${UOM_OPTIONS}</select></td>
             <td class="c-qty" data-label="Qty">
                 <div class="li-qty">
                     <button type="button" class="li-step" data-d="-1" aria-label="Decrease quantity">&minus;</button>
@@ -386,9 +444,9 @@
                     <button type="button" class="li-step" data-d="1" aria-label="Increase quantity">+</button>
                 </div>
             </td>
-            <td class="c-rate" data-label="Rate (₹)"><input type="number" id="rate_${n}" class="li-input li-num" placeholder="0.00" min="0" step="0.01" aria-label="Rate" onchange="updateRowAmount(${n})" oninput="updateRowAmount(${n})"></td>
+            <td class="c-rate" data-label="Rate (₹)"><input type="number" id="rate_${n}" class="li-input li-num" placeholder="0.00" step="0.01" aria-label="Rate" readonly tabindex="-1"><div id="disc_${n}" style="display:none; font-size:11px; color:var(--primary); text-align:right; margin-top:2px;"></div></td>
             <td class="c-amt" data-label="Amount (₹)"><input type="text" id="amount_${n}" class="amount-input li-amount" value="0.00" readonly tabindex="-1" aria-label="Amount"></td>
-            <td class="c-rm"><button type="button" class="li-remove" aria-label="Remove item" onclick="document.getElementById('row_${n}').remove(); calculateTotals();"><i class="fa-solid fa-xmark"></i></button></td>
+            <td class="c-rm"><button type="button" class="li-remove" aria-label="Remove item" onclick="document.getElementById('row_${n}').remove(); calculateTotals(); schedulePricing();"><i class="fa-solid fa-xmark"></i></button></td>
         `;
         tbody.appendChild(tr);
         bindRow(n);
@@ -403,7 +461,6 @@
                 items.push({
                     item_code: itemInput.value,
                     qty: document.getElementById('qty_' + i).value,
-                    rate: document.getElementById('rate_' + i).value,
                     uom: document.getElementById('uom_' + i).value
                 });
             }
