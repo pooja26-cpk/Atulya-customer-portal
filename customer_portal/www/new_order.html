@@ -3,6 +3,82 @@
 {% block portal_title %}New Order{% endblock %}
 
 {% block page_content %}
+
+<style>
+/* ---------- Line items (scoped to the New Order page) ---------- */
+.new-order-page .li-card { background:#fff; border:1px solid var(--neutral-200); border-radius:8px; margin-bottom:24px; box-shadow:var(--shadow-sm); }
+.new-order-page .li-head { padding:16px 20px; border-bottom:1px solid var(--neutral-100); display:flex; justify-content:space-between; align-items:center; }
+.new-order-page .li-head h3 { font-size:14px; font-weight:600; color:var(--neutral-800); margin:0; }
+.new-order-page .li-table { width:100%; border-collapse:collapse; table-layout:fixed; }
+.new-order-page .li-table th { padding:10px 12px; text-align:left; font-size:12px; font-weight:600; color:var(--neutral-600); background:var(--neutral-50); border-bottom:1px solid var(--neutral-200); white-space:nowrap; }
+.new-order-page .li-table td { padding:10px 12px; vertical-align:middle; border-bottom:1px solid var(--neutral-100); white-space:normal; }
+.new-order-page .li-table th:first-child, .new-order-page .li-table td:first-child { padding-left:20px; }
+.new-order-page .li-table .c-item { width:30%; }
+.new-order-page .li-table .c-desc { width:24%; }
+.new-order-page .li-table .c-unit { width:96px; }
+.new-order-page .li-table .c-qty  { width:128px; }
+.new-order-page .li-table .c-rate { width:120px; }
+.new-order-page .li-table .c-amt  { width:124px; text-align:right; }
+.new-order-page .li-table .c-rm   { width:52px; }
+.new-order-page .li-table th.c-amt { text-align:right; }
+
+.new-order-page .li-input { width:100%; height:38px; padding:0 10px; font:inherit; font-size:13px; color:var(--neutral-800); background:#fff; border:1px solid var(--neutral-200); border-radius:6px; outline:none; transition:border-color .15s, box-shadow .15s; }
+.new-order-page .li-input::placeholder { color:var(--neutral-400); }
+.new-order-page .li-input:hover { border-color:var(--neutral-400); }
+.new-order-page .li-input:focus { border-color:var(--primary-light); box-shadow:0 0 0 3px rgba(36,85,164,.14); }
+.new-order-page select.li-input { padding-right:4px; text-overflow:ellipsis; }
+.new-order-page .li-num { text-align:right; font-variant-numeric:tabular-nums; -moz-appearance:textfield; }
+.new-order-page .li-num::-webkit-outer-spin-button, .new-order-page .li-num::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+
+.new-order-page .li-combo { position:relative; }
+.new-order-page .li-combo .li-input { padding-right:30px; text-overflow:ellipsis; }
+.new-order-page .li-chev { position:absolute; right:11px; top:50%; transform:translateY(-50%); font-size:10px; color:var(--neutral-400); pointer-events:none; }
+
+.new-order-page .li-qty { display:flex; align-items:stretch; }
+.new-order-page .li-qty .li-input { border-radius:0; text-align:center; border-left:none; border-right:none; min-width:0; }
+.new-order-page .li-step { width:32px; flex:none; border:1px solid var(--neutral-200); background:var(--neutral-50); color:var(--neutral-600); font-size:16px; line-height:1; cursor:pointer; }
+.new-order-page .li-step:first-child { border-radius:6px 0 0 6px; }
+.new-order-page .li-step:last-child { border-radius:0 6px 6px 0; }
+.new-order-page .li-step:hover { background:var(--neutral-100); color:var(--primary); }
+.new-order-page .li-step:focus-visible, .new-order-page .li-remove:focus-visible, .new-order-page .li-add:focus-visible { outline:2px solid var(--primary-light); outline-offset:2px; }
+
+.new-order-page .li-amount { height:38px; width:100%; border:none; background:transparent; text-align:right; font:inherit; font-size:13.5px; font-weight:600; color:var(--neutral-800); font-variant-numeric:tabular-nums; outline:none; }
+.new-order-page .li-remove { width:32px; height:32px; border:none; background:transparent; border-radius:6px; color:var(--neutral-400); cursor:pointer; }
+.new-order-page .li-remove:hover { background:var(--danger-bg); color:var(--danger); }
+
+.new-order-page .li-foot { padding:14px 20px; border-bottom:1px solid var(--neutral-100); }
+.new-order-page .li-add { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; font:inherit; font-size:13px; font-weight:500; color:var(--primary-light); background:#fff; border:1px dashed var(--neutral-400); border-radius:6px; cursor:pointer; }
+.new-order-page .li-add:hover { border-style:solid; border-color:var(--primary-light); background:var(--neutral-50); }
+.new-order-page .li-totals { padding:20px; display:flex; justify-content:flex-end; }
+.new-order-page .li-totals dl { width:300px; margin:0; }
+.new-order-page .li-totals .r { display:flex; justify-content:space-between; font-size:13px; color:var(--neutral-600); margin-bottom:8px; font-variant-numeric:tabular-nums; }
+.new-order-page .li-totals .r.total { margin:14px 0 0; padding-top:14px; border-top:1px solid var(--neutral-200); font-size:15px; font-weight:600; color:var(--neutral-800); }
+
+/* shared dropdown panel (fixed so the card never clips it) */
+#li-panel { position:fixed; z-index:2000; display:none; background:#fff; border:1px solid var(--neutral-200); border-radius:8px; box-shadow:var(--shadow-md); overflow-y:auto; max-height:280px; padding:4px; }
+#li-panel .opt { display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:6px; cursor:pointer; }
+#li-panel .opt .code { font-size:13px; font-weight:600; color:var(--neutral-800); }
+#li-panel .opt .name { font-size:12px; color:var(--neutral-600); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#li-panel .opt.active { background:var(--neutral-100); }
+#li-panel .opt.selected .code { color:var(--primary-light); }
+#li-panel .note { padding:10px; font-size:12px; color:var(--neutral-400); }
+
+@media (max-width:768px) {
+  .new-order-page .li-table thead { display:none; }
+  .new-order-page .li-table, .new-order-page .li-table tbody { display:block; }
+  .new-order-page .li-table tr { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; padding:16px; border-bottom:1px solid var(--neutral-200); position:relative; }
+  .new-order-page .li-table td { display:block; padding:0 !important; border:none; width:auto !important; }
+  .new-order-page .li-table td::before { content:attr(data-label); display:block; font-size:11.5px; font-weight:500; color:var(--neutral-600); margin-bottom:4px; }
+  .new-order-page .li-table td.c-item, .new-order-page .li-table td.c-desc { grid-column:1 / -1; }
+  .new-order-page .li-table td.c-amt { text-align:left; }
+  .new-order-page .li-table td.c-amt .li-amount { text-align:left; padding:0; }
+  .new-order-page .li-table td.c-rm { position:absolute; top:6px; right:6px; }
+  .new-order-page .li-table td.c-rm::before { display:none; }
+  .new-order-page .li-totals dl { width:100%; }
+}
+@media (prefers-reduced-motion:reduce) { .new-order-page .li-input { transition:none; } }
+</style>
+<div id="li-panel" role="listbox"></div>
 <div class="new-order-page">
     <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
         <div>
@@ -60,50 +136,34 @@
     </div>
 
     <!-- Line Items Card -->
-    <div class="card" style="background: #fff; border: 1px solid var(--neutral-200); border-radius: 8px; margin-bottom: 24px; overflow: hidden; box-shadow: var(--shadow-sm);">
-        <div style="padding: 16px 20px; border-bottom: 1px solid var(--neutral-100); display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="font-size: 14px; font-weight: 600; color: var(--neutral-800); margin: 0;">Line Items</h3>
+    <div class="li-card">
+        <div class="li-head">
+            <h3>Line Items</h3>
             <span class="badge" style="background: var(--neutral-100); color: var(--neutral-600); font-weight: 500; font-size: 11px; padding: 4px 12px;">Draft</span>
         </div>
-        
-        <div>
-            <table class="so-table" style="width: 100%; border-collapse: collapse; margin-bottom: 0;">
-                <thead>
-                    <tr style="border-bottom: 1px solid var(--neutral-200);">
-                        <th style="padding: 12px 20px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 15%;">SKU / Item Code</th>
-                        <th style="padding: 12px 20px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 35%;">Description</th>
-                        <th style="padding: 12px 20px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 10%;">Unit</th>
-                        <th style="padding: 12px 20px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 10%;">Qty</th>
-                        <th style="padding: 12px 20px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 15%;">Rate (₹)</th>
-                        <th style="padding: 12px 20px; text-align: right; font-size: 11.5px; font-weight: 600; color: var(--neutral-600); width: 15%;">Amount (₹)</th>
-                        <th style="width: 40px;"></th>
-                    </tr>
-                </thead>
-                <tbody id="line-items-body">
-                    <!-- Javascript will populate rows here -->
-                </tbody>
-            </table>
-            
-            <div style="padding: 16px 20px; border-bottom: 1px solid var(--neutral-100);">
-                <a href="javascript:void(0)" onclick="addLineItem()" style="color: var(--primary-light); font-size: 13px; font-weight: 500; text-decoration: none;">+ Add item</a>
-            </div>
-            
-            <div style="padding: 20px; display: flex; justify-content: flex-end;">
-                <div style="width: 300px;">
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: var(--neutral-600);">
-                        <span>Subtotal</span>
-                        <span id="subtotal_val">₹0.00</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 13px; color: var(--neutral-600);">
-                        <span>GST (18%)</span>
-                        <span id="gst_val">₹0.00</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; color: var(--neutral-800); padding-top: 16px; border-top: 1px solid var(--neutral-200);">
-                        <span>Total</span>
-                        <span id="total_val" style="color: var(--primary);">₹0.00</span>
-                    </div>
-                </div>
-            </div>
+        <table class="li-table">
+            <thead>
+                <tr>
+                    <th class="c-item">Item</th>
+                    <th class="c-desc">Description</th>
+                    <th class="c-unit">Unit</th>
+                    <th class="c-qty" style="text-align:center;">Qty</th>
+                    <th class="c-rate" style="text-align:right;">Rate (₹)</th>
+                    <th class="c-amt">Amount (₹)</th>
+                    <th class="c-rm"><span style="position:absolute;left:-9999px;">Remove</span></th>
+                </tr>
+            </thead>
+            <tbody id="line-items-body"></tbody>
+        </table>
+        <div class="li-foot">
+            <button type="button" class="li-add" onclick="addLineItem(true)"><i class="fa-solid fa-plus" style="font-size:11px;"></i> Add item</button>
+        </div>
+        <div class="li-totals">
+            <dl>
+                <div class="r"><dt style="font-weight:400;">Subtotal</dt><dd id="subtotal_val" style="margin:0;">₹0.00</dd></div>
+                <div class="r"><dt style="font-weight:400;">GST (18%)</dt><dd id="gst_val" style="margin:0;">₹0.00</dd></div>
+                <div class="r total"><dt style="font-weight:600;">Total</dt><dd id="total_val" style="margin:0;color:var(--primary);">₹0.00</dd></div>
+            </dl>
         </div>
     </div>
 </div>
@@ -119,7 +179,7 @@
         if (dateInput) {
             dateInput.valueAsDate = new Date();
         }
-        addLineItem();
+        addLineItem(false);
     });
     
     function calculateTotals() {
@@ -187,7 +247,7 @@
                 if (r.message) {
                     document.getElementById('desc_' + rowId).value = r.message.description || '';
                     document.getElementById('uom_' + rowId).value = r.message.uom || 'Nos';
-                    document.getElementById('rate_' + rowId).value = r.message.rate || 0;
+                    document.getElementById('rate_' + rowId).value = (parseFloat(r.message.rate) || 0).toFixed(2);
                     document.getElementById('qty_' + rowId).value = 1;
                     updateRowAmount(rowId);
                 }
@@ -195,55 +255,146 @@
         });
     }
 
-    function addLineItem() {
-        rowCount++;
-        let tbody = document.getElementById('line-items-body');
-        
-        let tr = document.createElement('tr');
-        tr.id = 'row_' + rowCount;
-        tr.style.borderBottom = '1px solid var(--neutral-100)';
-        
-        let inputStyle = "width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid transparent; border-radius: 4px; box-sizing: border-box; outline: none; background: transparent; transition: border 0.2s;";
-        let inputFocusCSS = "onfocus=\"this.style.border='1px solid var(--neutral-200)'; this.style.background='#fff'\" onblur=\"this.style.border='1px solid transparent'; this.style.background='transparent'\"";
-        
-        tr.innerHTML = `
-            <td style="padding: 8px 20px;">
-                <select id="item_code_${rowCount}" style="${inputStyle}" ${inputFocusCSS} onchange="fetchItemDetails(${rowCount})">
-                    <option value="">Select Item</option>
-                    {% for item in available_items %}
-                    <option value="{{ item.item_code }}">{{ item.item_code }} - {{ item.item_name }}</option>
-                    {% endfor %}
-                </select>
-            </td>
-            <td style="padding: 8px 20px;">
-                <input type="text" id="desc_${rowCount}" placeholder="Description" style="${inputStyle}" ${inputFocusCSS}>
-            </td>
-            <td style="padding: 8px 20px;">
-                <select id="uom_${rowCount}" style="${inputStyle}" ${inputFocusCSS}>
-                    {% for uom in uoms %}
-                    <option value="{{ uom.name }}" {% if uom.name == 'Nos' %}selected{% endif %}>{{ uom.name }}</option>
-                    {% endfor %}
-                </select>
-            </td>
-            <td style="padding: 8px 20px;">
-                <input type="number" id="qty_${rowCount}" placeholder="0" min="1" style="${inputStyle}" ${inputFocusCSS} onchange="updateRowAmount(${rowCount})" onkeyup="updateRowAmount(${rowCount})">
-            </td>
-            <td style="padding: 8px 20px;">
-                <input type="number" id="rate_${rowCount}" placeholder="0.00" min="0" step="0.01" style="${inputStyle}" ${inputFocusCSS} onchange="updateRowAmount(${rowCount})" onkeyup="updateRowAmount(${rowCount})">
-            </td>
-            <td style="padding: 8px 20px; text-align: right;">
-                <input type="text" id="amount_${rowCount}" class="amount-input" value="0.00" readonly style="${inputStyle}; text-align: right; font-weight: 500; color: var(--neutral-800);">
-            </td>
-            <td style="padding: 8px 10px; text-align: center;">
-                <a href="javascript:void(0)" onclick="document.getElementById('row_${rowCount}').remove(); calculateTotals();" style="color: var(--neutral-400); font-size: 14px;">
-                    <i class="fa-solid fa-xmark"></i>
-                </a>
-            </td>
-        `;
-        
-        tbody.appendChild(tr);
+    // ---------- Item picker (searchable, replaces the native <select>) ----------
+    const ITEMS = {{ available_items | tojson }};
+    const UOM_OPTIONS = `{% for uom in uoms %}<option value="{{ uom.name }}"{% if uom.name == 'Nos' %} selected{% endif %}>{{ uom.name }}</option>{% endfor %}`;
+    const PANEL_LIMIT = 50;
+    const panel = document.getElementById('li-panel');
+    const pick = { rowId: null, list: [], active: -1 };
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function itemLabel(it) { return it.item_code + ' — ' + it.item_name; }
+
+    function filterItems(q) {
+        q = (q || '').trim().toLowerCase();
+        if (!q) return ITEMS;
+        return ITEMS.filter(i => i.item_code.toLowerCase().includes(q) || (i.item_name || '').toLowerCase().includes(q));
     }
-    
+
+    function renderPanel() {
+        const chosen = document.getElementById('item_code_' + pick.rowId).value;
+        const shown = pick.list.slice(0, PANEL_LIMIT);
+        if (!shown.length) {
+            panel.innerHTML = '<div class="note">No items match. Try a different code or name.</div>';
+            return;
+        }
+        let html = shown.map((it, i) =>
+            '<div class="opt' + (i === pick.active ? ' active' : '') + (it.item_code === chosen ? ' selected' : '') + '" role="option" data-i="' + i + '">' +
+            '<span class="code">' + esc(it.item_code) + '</span><span class="name">' + esc(it.item_name) + '</span></div>').join('');
+        if (pick.list.length > PANEL_LIMIT) html += '<div class="note">Showing ' + PANEL_LIMIT + ' of ' + pick.list.length + '. Keep typing to narrow the list.</div>';
+        panel.innerHTML = html;
+        const act = panel.querySelector('.opt.active');
+        if (act) act.scrollIntoView({ block: 'nearest' });
+    }
+
+    function placePanel() {
+        const r = document.getElementById('item_search_' + pick.rowId).getBoundingClientRect();
+        const width = Math.max(r.width, 340);
+        const below = window.innerHeight - r.bottom;
+        panel.style.width = width + 'px';
+        panel.style.left = Math.min(r.left, window.innerWidth - width - 8) + 'px';
+        if (below < 220 && r.top > below) { panel.style.maxHeight = Math.min(280, r.top - 12) + 'px'; panel.style.top = ''; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+        else { panel.style.maxHeight = Math.min(280, below - 12) + 'px'; panel.style.bottom = ''; panel.style.top = (r.bottom + 4) + 'px'; }
+    }
+
+    function openPicker(rowId, resetFilter) {
+        const input = document.getElementById('item_search_' + rowId);
+        pick.rowId = rowId;
+        pick.list = filterItems(resetFilter ? '' : input.value);
+        pick.active = pick.list.length ? 0 : -1;
+        panel.style.display = 'block';
+        placePanel();
+        renderPanel();
+    }
+
+    function closePicker() {
+        if (pick.rowId == null) return;
+        const input = document.getElementById('item_search_' + pick.rowId);
+        const code = document.getElementById('item_code_' + pick.rowId);
+        if (input) {
+            const it = ITEMS.find(i => i.item_code === code.value);
+            input.value = it ? itemLabel(it) : '';   // never leave half-typed text behind
+        }
+        panel.style.display = 'none';
+        pick.rowId = null;
+    }
+
+    function chooseItem(it) {
+        const rowId = pick.rowId;
+        document.getElementById('item_code_' + rowId).value = it.item_code;
+        document.getElementById('item_search_' + rowId).value = itemLabel(it);
+        panel.style.display = 'none';
+        pick.rowId = null;
+        fetchItemDetails(rowId);
+        const qty = document.getElementById('qty_' + rowId);
+        if (qty) qty.focus();
+    }
+
+    panel.addEventListener('mousedown', function (e) {
+        e.preventDefault();                                  // keep focus in the input
+        const opt = e.target.closest('.opt');
+        if (opt) chooseItem(pick.list[+opt.dataset.i]);
+    });
+    window.addEventListener('resize', () => { if (pick.rowId != null) placePanel(); });
+    window.addEventListener('scroll', e => { if (pick.rowId != null && !panel.contains(e.target)) placePanel(); }, true);
+
+    function bindRow(rowId) {
+        const input = document.getElementById('item_search_' + rowId);
+        const code = document.getElementById('item_code_' + rowId);
+        input.addEventListener('focus', () => { input.select(); openPicker(rowId, true); });
+        input.addEventListener('click', () => { if (pick.rowId !== rowId) openPicker(rowId, true); });
+        input.addEventListener('input', () => {
+            code.value = '';                                  // typing invalidates the previous pick
+            openPicker(rowId, false);
+        });
+        input.addEventListener('blur', closePicker);
+        input.addEventListener('keydown', e => {
+            if (pick.rowId !== rowId) { if (e.key === 'ArrowDown') openPicker(rowId, false); return; }
+            const max = Math.min(pick.list.length, PANEL_LIMIT) - 1;
+            if (e.key === 'ArrowDown') { e.preventDefault(); pick.active = Math.min(max, pick.active + 1); renderPanel(); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); pick.active = Math.max(0, pick.active - 1); renderPanel(); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (pick.active >= 0) chooseItem(pick.list[pick.active]); }
+            else if (e.key === 'Escape') { e.preventDefault(); closePicker(); }
+        });
+        document.querySelectorAll('#row_' + rowId + ' .li-step').forEach(btn => btn.addEventListener('click', () => {
+            const q = document.getElementById('qty_' + rowId);
+            q.value = Math.max(1, (parseFloat(q.value) || 0) + parseInt(btn.dataset.d, 10));
+            updateRowAmount(rowId);
+        }));
+    }
+
+    function addLineItem(focus) {
+        rowCount++;
+        const n = rowCount;
+        const tbody = document.getElementById('line-items-body');
+        const tr = document.createElement('tr');
+        tr.id = 'row_' + n;
+        tr.innerHTML = `
+            <td class="c-item" data-label="Item">
+                <div class="li-combo">
+                    <input type="text" id="item_search_${n}" class="li-input" placeholder="Search by code or name" autocomplete="off" role="combobox" aria-label="Item">
+                    <i class="fa-solid fa-chevron-down li-chev"></i>
+                    <input type="hidden" id="item_code_${n}">
+                </div>
+            </td>
+            <td class="c-desc" data-label="Description"><input type="text" id="desc_${n}" class="li-input" placeholder="Description" aria-label="Description"></td>
+            <td class="c-unit" data-label="Unit"><select id="uom_${n}" class="li-input" aria-label="Unit">${UOM_OPTIONS}</select></td>
+            <td class="c-qty" data-label="Qty">
+                <div class="li-qty">
+                    <button type="button" class="li-step" data-d="-1" aria-label="Decrease quantity">&minus;</button>
+                    <input type="number" id="qty_${n}" class="li-input li-num" style="text-align:center;" placeholder="0" min="1" aria-label="Quantity" onchange="updateRowAmount(${n})" oninput="updateRowAmount(${n})">
+                    <button type="button" class="li-step" data-d="1" aria-label="Increase quantity">+</button>
+                </div>
+            </td>
+            <td class="c-rate" data-label="Rate (₹)"><input type="number" id="rate_${n}" class="li-input li-num" placeholder="0.00" min="0" step="0.01" aria-label="Rate" onchange="updateRowAmount(${n})" oninput="updateRowAmount(${n})"></td>
+            <td class="c-amt" data-label="Amount (₹)"><input type="text" id="amount_${n}" class="amount-input li-amount" value="0.00" readonly tabindex="-1" aria-label="Amount"></td>
+            <td class="c-rm"><button type="button" class="li-remove" aria-label="Remove item" onclick="document.getElementById('row_${n}').remove(); calculateTotals();"><i class="fa-solid fa-xmark"></i></button></td>
+        `;
+        tbody.appendChild(tr);
+        bindRow(n);
+        if (focus) document.getElementById('item_search_' + n).focus();
+    }
+
     function submitOrder(saveDraft) {
         let items = [];
         for (let i = 1; i <= rowCount; i++) {
