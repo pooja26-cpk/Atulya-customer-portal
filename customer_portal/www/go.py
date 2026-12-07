@@ -5,7 +5,7 @@ from urllib.parse import quote
 TARGETS = [
     ("System Manager", "erp.theatulya.com", "/app"),
     ("Sales Manager",  "crm.theatulya.com", "/crm"),
-    ("Sales User",     "crm.theatulya.com", "/crm"),
+    ("Salesman",       "crm.theatulya.com", "/crm"),
     ("HR Manager",     "hr.theatulya.com",  "/app"),
     ("HR User",        "hr.theatulya.com",  "/app"),
     ("Customer",       "customer.theatulya.com", "/portal"),
@@ -21,10 +21,12 @@ def get_context(context):
 
     roles = set(frappe.get_roles(user))
     target = next((t for t in TARGETS if t[0] in roles), None)
-    if not target:
+    if target:
+        _, host, path = target
+    elif user == "Administrator" or frappe.db.get_value("User", user, "user_type") == "System User":
+        host, path = "erp.theatulya.com", "/app"
+    else:
         frappe.throw("No workspace is assigned to your account.", frappe.PermissionError)
-
-    _, host, path = target
     current = frappe.request.host.split(":")[0].lower()
 
     if host == current:

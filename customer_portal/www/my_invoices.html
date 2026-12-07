@@ -148,24 +148,21 @@
         </table>
     </div>
     {% if total_count > 0 %}
-    <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-top: 1px solid var(--neutral-200);">
-        <div style="font-size: 13px; color: var(--neutral-600); display: flex; align-items: center; gap: 16px; flex: 1;">
-            <span>Showing <strong style="color: var(--neutral-800);">{{ invoices|length }}</strong> of <strong style="color: var(--neutral-800);">{{ total_count }}</strong> invoices</span>
-            <div style="height: 4px; background: var(--neutral-200); border-radius: 2px; width: 200px; overflow: hidden;">
-                {% set progress_width = (invoices|length / total_count * 100)|round(0) %}
-                {{ ("<div st" ~ "yle='height: 100%; background: var(--primary); width: " ~ progress_width ~ "%;'></div>") | safe }}
-            </div>
+    <div class="pager-footer">
+        <span>Showing <strong style="color: var(--neutral-800);">{{ page_start }}–{{ page_end }}</strong> of <strong style="color: var(--neutral-800);">{{ total_count }}</strong> invoices</span>
+        <div class="pager">
+            <button type="button" class="pager-btn" {% if page <= 1 %}disabled{% endif %}
+                onclick="let u = new window.URL(window.location.href); u.searchParams.set('page', '{{ page - 1 }}'); portalNavigate(u.pathname + u.search);"
+                aria-label="Previous page">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span class="pager-info">{{ page }} / {{ total_pages }}</span>
+            <button type="button" class="pager-btn" {% if page >= total_pages %}disabled{% endif %}
+                onclick="let u = new window.URL(window.location.href); u.searchParams.set('page', '{{ page + 1 }}'); portalNavigate(u.pathname + u.search);"
+                aria-label="Next page">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
         </div>
-        
-        {% if has_more %}
-        <button type="button"
-            id="load-more-btn"
-            onclick="let u = new window.URL(window.location.href); u.searchParams.set('limit', '{{ limit + 10 }}'); u.hash = 'load-more-btn'; window.location.assign(u.toString());"
-            class="btn-sm"
-            style="padding: 8px 16px; font-size: 13px; font-weight: 500; border: 1px solid var(--neutral-200); border-radius: 6px; background: #fff; color: var(--neutral-800); cursor: pointer; display: flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-chevron-down" style="font-size: 11px;"></i> Load more
-        </button>
-        {% endif %}
     </div>
     {% endif %}
 </div>

@@ -12,10 +12,11 @@ def get_context(context):
     time_filter = frappe.form_dict.get("time", "")
     date_filter = frappe.form_dict.get("date", "")
     
+    page_size = 10
     try:
-        limit = int(frappe.form_dict.get("limit", 10))
+        page = max(1, int(frappe.form_dict.get("page", 1)))
     except (ValueError, TypeError):
-        limit = 10
+        page = 1
 
     filters = {"customer": context.customer_id, "docstatus": ("!=", 2)}
     if status_filter and status_filter != "All Statuses":
@@ -34,39 +35,69 @@ def get_context(context):
             current_year = datetime.now().year
             filters["transaction_date"] = ["between", [f"{current_year}-01-01", f"{current_year}-12-31"]]
 
-    context.limit = limit
-    context.has_more = False
-
     # Fetch Sales Orders
     if search_q:
         or_filters = [
             ["name", "like", f"%{search_q}%"],
             ["po_no", "like", f"%{search_q}%"]
         ]
-        context.total_count = len(frappe.get_all("Sales Order", filters=filters, or_filters=or_filters, pluck="name", ignore_permissions=True))
-        orders = frappe.get_all(
-            "Sales Order",
-            filters=filters,
-            or_filters=or_filters,
-            fields=["name", "transaction_date", "status", "grand_total", "currency", "docstatus", "workflow_state"],
-            order_by="transaction_date desc, name desc",
-            limit_page_length=limit + 1,
-            ignore_permissions=True
-        )
+        total_count = len(frappe.get_all("Sales Order", filters=filters, or_filters=or_filters, pluck="name", ignore_permissions=True))
     else:
-        context.total_count = frappe.db.count("Sales Order", filters=filters)
-        orders = frappe.get_all(
-            "Sales Order",
-            filters=filters,
-            fields=["name", "transaction_date", "status", "grand_total", "currency", "docstatus", "workflow_state"],
-            order_by="transaction_date desc, name desc",
-            limit_page_length=limit + 1,
-            ignore_permissions=True
+        or_filters = None
+        total_count = frappe.db.count("Sales Order", filters=filters)
+
+    total_pages = max(1, (total_count + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * page_size
+
+    orders = frappe.get_all(
+        "Sales Order",
+        filters=filters,
+        or_filters=or_filters,
+        fields=["name", "transaction_date", "status", "grand_total", "currency", "docstatus", "workflow_state"],
+        order_by="transaction_date desc, name desc",
+        limit_start=start,
+        limit_page_length=page_size,
+        ignore_permissions=True
+    )
+
+    context.total_count = total_count
+    context.page = page
+    context.total_pages = total_pages
+    context.page_start = start + 1 if orders else 0
+    context.page_end = start + len(orders)
+
+    order_names = [o.name for o in orders]
+    items_count_map = {}
+    invoice_map = {}
+    delivery_map = {}
+    if order_names:
+        from collections import Counter
+        items_count_map = Counter(
+            frappe.get_all(
+                "Sales Order Item",
+                filters={"parent": ["in", order_names]},
+                pluck="parent",
+                ignore_permissions=True,
+            )
         )
-        
-    if len(orders) > limit:
-        context.has_more = True
-        orders = orders[:limit]
+
+        for row in frappe.get_all(
+            "Sales Invoice Item",
+            filters={"sales_order": ["in", order_names]},
+            fields=["sales_order", "parent"],
+            ignore_permissions=True,
+        ):
+            invoice_map.setdefault(row.sales_order, row.parent)
+
+        for row in frappe.get_all(
+            "Delivery Note Item",
+            filters={"against_sales_order": ["in", order_names]},
+            fields=["against_sales_order", "parent"],
+            ignore_permissions=True,
+        ):
+            delivery_map.setdefault(row.against_sales_order, row.parent)
 
     for order in orders:
         order.formatted_date = formatdate(order.transaction_date, "dd MMM yyyy")
@@ -77,17 +108,9 @@ def get_context(context):
             else:
                 order.status = "Pending Approval"
         
-        # count items
-        items_count = frappe.db.count("Sales Order Item", {"parent": order.name})
-        order.items_count = items_count
-
-        # fetch related invoice
-        invoice = frappe.db.get_value("Sales Invoice Item", {"sales_order": order.name}, "parent")
-        order.invoice_name = invoice if invoice else "—"
-
-        # fetch related delivery
-        delivery = frappe.db.get_value("Delivery Note Item", {"against_sales_order": order.name}, "parent")
-        order.delivery_name = delivery if delivery else "—"
+        order.items_count = items_count_map.get(order.name, 0)
+        order.invoice_name = invoice_map.get(order.name) or "—"
+        order.delivery_name = delivery_map.get(order.name) or "—"
 
     context.orders = orders
     return context

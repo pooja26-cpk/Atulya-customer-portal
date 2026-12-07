@@ -43,8 +43,34 @@ def get_base_context(context):
         
     context.is_account_locked = customer_doc.get("is_account_locked")
     context.lock_reason = customer_doc.get("lock_reason")
-    
-    # 2. Fetch KPIs
+
+    path = (frappe.request.path or "").rstrip("/") if frappe.request else ""
+    is_dashboard = path in ("", "/portal", "/dashboard")
+    is_new_order = path in ("/new-order", "/new_order")
+
+    # Unread Notifications Count (used in sidebar & topbar on all pages)
+    context.notification_count = frappe.db.count("Notification Log", filters={
+        "for_user": user,
+        "read": 0,
+        "type": ["not in", ["Email"]]
+    })
+
+    # Overdue count (used in sidebar badge on all pages)
+    context.overdue_count = frappe.db.count("Sales Invoice", filters={
+        "customer": cust, "docstatus": 1, "outstanding_amount": [">", 0], "due_date": ["<", nowdate()]
+    })
+
+    if is_new_order:
+        context.available_items = frappe.get_all("Item",
+            filters={"disabled": 0, "is_sales_item": 1},
+            fields=["item_code", "item_name"])
+    else:
+        context.available_items = []
+
+    if not is_dashboard:
+        return context
+
+    # 2. Fetch Dashboard KPIs & Lists (only on /portal / /dashboard)
     inv = frappe.db.sql("""
         SELECT
             SUM(outstanding_amount)                                  AS total_outstanding,
@@ -130,17 +156,5 @@ def get_base_context(context):
         filters={"customer": cust, "docstatus": 1},
         fields=["name", "transaction_date", "total_qty", "grand_total", "status"],
         order_by="transaction_date desc, name desc", limit=5, ignore_permissions=True)
-
-    # Unread Notifications Count
-    context.notification_count = frappe.db.count("Notification Log", filters={
-        "for_user": user,
-        "read": 0,
-        "type": ["not in", ["Email"]]
-    })
-
-    # All Sales Items for dropdown
-    context.available_items = frappe.get_all("Item", 
-        filters={"disabled": 0, "is_sales_item": 1}, 
-        fields=["item_code", "item_name"])
 
     return context

@@ -24,3 +24,12 @@ def consume(token, next="/app"):
     frappe.local.login_manager.login_as(user)
     frappe.local.response["type"] = "redirect"
     frappe.local.response["location"] = next
+
+
+def on_session_creation(login_manager):
+    is_login = (
+        frappe.form_dict.get("cmd") == "login"
+        or (frappe.request and frappe.request.path == "/api/method/login")
+    )
+    if is_login and not frappe.cache.hget("redirect_after_login", login_manager.user):
+        frappe.cache.hset("redirect_after_login", login_manager.user, "/go")

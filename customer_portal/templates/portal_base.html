@@ -10,7 +10,30 @@
         rel="stylesheet">
     <!-- FontAwesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/assets/customer_portal/css/atulya_design.css?v=1.2">
+    <link rel="stylesheet" href="/assets/customer_portal/css/atulya_design.css?v=1.3">
+    <style>
+        .pager-footer {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 20px; border-top: 1px solid var(--neutral-100);
+            font-size: 12px; color: var(--neutral-600);
+        }
+        .pager { display: inline-flex; align-items: center; gap: 10px; }
+        .pager-btn {
+            width: 30px; height: 30px;
+            display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid var(--neutral-200); border-radius: 6px;
+            background: #fff; color: var(--neutral-600);
+            font-size: 11.5px; cursor: pointer; text-decoration: none;
+            transition: background 0.15s, color 0.15s;
+        }
+        .pager-btn:hover:not(:disabled):not(.disabled) {
+            background: var(--neutral-50); color: var(--neutral-800);
+        }
+        .pager-btn:disabled, .pager-btn.disabled {
+            opacity: 0.4; pointer-events: none; cursor: default;
+        }
+        .pager-info { font-size: 12.5px; font-weight: 600; color: var(--neutral-800); }
+    </style>
     {% endblock %}
 
     {% block content %}
@@ -175,8 +198,11 @@
             {% endblock %}
         </div>
     </div>
+    <div id="portal-page-scripts">
     {% block page_js %}{% endblock %}
-    <script>
+    </div>
+    <div id="pjax-bar" style="position:fixed;top:0;left:0;height:2.5px;width:0;background:var(--accent);z-index:9999;transition:width 0.25s ease,opacity 0.2s ease;opacity:0;pointer-events:none;"></div>
+    <script id="portal-pjax-script">
         function toggleSidebar() {
             document.getElementById('appSidebar').classList.toggle('open');
             document.getElementById('sidebarOverlay').classList.toggle('show');
@@ -188,11 +214,141 @@
                 if (!val) return;
                 
                 if (val.toUpperCase().startsWith('INV') || val.toUpperCase().startsWith('SINV')) {
-                    window.location.href = '/my_invoices?search=' + encodeURIComponent(val);
+                    portalNavigate('/my_invoices?search=' + encodeURIComponent(val));
                 } else {
-                    window.location.href = '/sales-orders?search=' + encodeURIComponent(val);
+                    portalNavigate('/sales-orders?search=' + encodeURIComponent(val));
                 }
             }
         }
+
+        (function() {
+            const bar = document.getElementById('pjax-bar');
+            let navController = null;
+
+            function setActiveNav(pathname) {
+                const norm = (p) => p.replace(/\/+$/, '') || '/';
+                const cur = norm(pathname);
+                const aliases = {
+                    '/my_invoices': '/invoices',
+                    '/my_addresses': '/addresses',
+                    '/dashboard': '/portal'
+                };
+                const target = aliases[cur] || cur;
+                document.querySelectorAll('.sidebar-nav .nav-item').forEach(el => {
+                    const href = norm(el.getAttribute('href') || '');
+                    const mapped = aliases[href] || href;
+                    if (mapped === target || (target !== '/portal' && mapped !== '/' && target.startsWith(mapped + '/'))) {
+                        el.classList.add('active');
+                    } else {
+                        el.classList.remove('active');
+                    }
+                });
+            }
+
+            function runScripts(container) {
+                container.querySelectorAll('script').forEach(oldScript => {
+                    if (oldScript.id === 'portal-pjax-script') return;
+                    const s = document.createElement('script');
+                    if (oldScript.src) {
+                        s.src = oldScript.src;
+                    } else {
+                        s.textContent = oldScript.textContent.replace(/^(\s*)(let|const)\s+/gm, '$1var ');
+                    }
+                    document.body.appendChild(s);
+                    if (!oldScript.src) s.remove();
+                });
+            }
+
+            window.portalNavigate = async function(url, push = true) {
+                if (navController) navController.abort();
+                navController = new AbortController();
+
+                bar.style.opacity = '1';
+                bar.style.width = '65%';
+
+                try {
+                    const res = await fetch(url, {
+                        credentials: 'same-origin',
+                        signal: navController.signal,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    if (!res.ok || res.redirected && new URL(res.url).pathname === '/login') {
+                        window.location.href = url;
+                        return;
+                    }
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const newContent = doc.querySelector('.page-content');
+                    const curContent = document.querySelector('.page-content');
+                    if (!newContent || !curContent) {
+                        window.location.href = url;
+                        return;
+                    }
+
+                    const newTitle = doc.querySelector('.topbar-title');
+                    const curTitle = document.querySelector('.topbar-title');
+                    if (newTitle && curTitle) curTitle.innerHTML = newTitle.innerHTML;
+                    if (doc.title) document.title = doc.title;
+
+                    curContent.innerHTML = newContent.innerHTML;
+
+                    const newPageScripts = doc.getElementById('portal-page-scripts');
+                    const curPageScripts = document.getElementById('portal-page-scripts');
+                    if (newPageScripts && curPageScripts) {
+                        curPageScripts.innerHTML = newPageScripts.innerHTML;
+                    }
+
+                    if (push) {
+                        history.pushState({ portalUrl: url }, '', url);
+                    }
+                    setActiveNav(new URL(url, window.location.origin).pathname);
+
+                    const sidebar = document.getElementById('appSidebar');
+                    const overlay = document.getElementById('sidebarOverlay');
+                    if (sidebar) sidebar.classList.remove('open');
+                    if (overlay) overlay.classList.remove('show');
+
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    runScripts(curContent);
+                    if (curPageScripts) runScripts(curPageScripts);
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        window.location.href = url;
+                    }
+                } finally {
+                    bar.style.width = '100%';
+                    setTimeout(() => {
+                        bar.style.opacity = '0';
+                        setTimeout(() => { bar.style.width = '0'; }, 200);
+                    }, 120);
+                }
+            };
+
+            document.addEventListener('click', function(e) {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                if (link.target && link.target !== '_self') return;
+                if (link.hasAttribute('download')) return;
+
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+
+                const parsed = new URL(href, window.location.origin);
+                if (parsed.origin !== window.location.origin) return;
+
+                const skipPrefixes = ['/logout', '/login', '/api/', '/files/', '/assets/', '/pay-online', '/go', '/app', '/desk'];
+                if (skipPrefixes.some(p => parsed.pathname === p || parsed.pathname.startsWith(p + '/'))) return;
+
+                if (link.closest('.sidebar-nav') || link.closest('.main-wrap')) {
+                    e.preventDefault();
+                    portalNavigate(parsed.pathname + parsed.search + parsed.hash);
+                }
+            });
+
+            window.addEventListener('popstate', function() {
+                portalNavigate(window.location.pathname + window.location.search + window.location.hash, false);
+            });
+        })();
     </script>
     {% endblock %}

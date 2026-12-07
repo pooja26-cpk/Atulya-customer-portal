@@ -11,10 +11,11 @@ def get_context(context):
     status_filter = frappe.form_dict.get("status", "")
     time_filter = frappe.form_dict.get("time", "all_time")
     
+    page_size = 10
     try:
-        limit = int(frappe.form_dict.get("limit", 10))
+        page = max(1, int(frappe.form_dict.get("page", 1)))
     except (ValueError, TypeError):
-        limit = 10
+        page = 1
     
     filters = {"customer": context.customer_id, "docstatus": 1}
     
@@ -36,46 +37,71 @@ def get_context(context):
             current_year = datetime.now().year
             filters["posting_date"] = ["between", [f"{current_year}-01-01", f"{current_year}-12-31"]]
 
-    context.limit = limit
-    context.has_more = False
-    context.total_count = frappe.db.count("Sales Invoice", filters=filters)
-        
+    if search_q:
+        or_filters = [
+            ["name", "like", f"%{search_q}%"],
+            ["po_no", "like", f"%{search_q}%"]
+        ]
+        total_count = len(frappe.get_all("Sales Invoice", filters=filters, or_filters=or_filters, pluck="name"))
+    else:
+        or_filters = None
+        total_count = frappe.db.count("Sales Invoice", filters=filters)
+
+    total_pages = max(1, (total_count + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+    start = (page - 1) * page_size
+
     invoices = frappe.get_all(
         "Sales Invoice",
         filters=filters,
+        or_filters=or_filters,
         fields=["name", "posting_date", "due_date", "grand_total", "outstanding_amount", "status", "currency", "po_no", "is_return"],
         order_by="posting_date desc",
-        limit_page_length=limit + 1
+        limit_start=start,
+        limit_page_length=page_size
     )
-    
-    if len(invoices) > limit:
-        context.has_more = True
-        invoices = invoices[:limit]
-    
-    if search_q:
-        invoices = [inv for inv in invoices if search_q.lower() in inv.name.lower() or (inv.po_no and search_q.lower() in inv.po_no.lower())]
+
+    context.total_count = total_count
+    context.page = page
+    context.total_pages = total_pages
+    context.page_start = start + 1 if invoices else 0
+    context.page_end = start + len(invoices)
 
     today = getdate(nowdate())
-    
-    # KPI calculations for all filtered invoices, not just the paginated page
-    all_kpi_invoices = frappe.get_all("Sales Invoice", filters=filters, fields=["grand_total", "outstanding_amount", "due_date"])
-    total_billed = 0
-    total_paid = 0
-    outstanding = 0
-    outstanding_count = 0
-    overdue = 0
-    
-    for inv in all_kpi_invoices:
-        total_billed += inv.grand_total
-        paid_amt = inv.grand_total - inv.outstanding_amount
-        total_paid += paid_amt
-        
-        if inv.outstanding_amount > 0:
-            outstanding += inv.outstanding_amount
-            outstanding_count += 1
-            if inv.due_date and getdate(inv.due_date) < today:
-                overdue += inv.outstanding_amount
+
+    # KPI calculations via aggregate queries instead of fetching all rows
+    kpi_rows = frappe.get_all(
+        "Sales Invoice",
+        filters=filters,
+        fields=[
+            {"SUM": "grand_total", "as": "total_billed"},
+            {"SUM": "outstanding_amount", "as": "total_outstanding"},
+        ],
+    )
+    kpi_row = kpi_rows[0] if kpi_rows else frappe._dict()
+    total_billed = kpi_row.get("total_billed") or 0
+    outstanding = kpi_row.get("total_outstanding") or 0
+    total_paid = total_billed - outstanding
+    outstanding_count = frappe.db.count("Sales Invoice", filters={**filters, "outstanding_amount": [">", 0]})
+    overdue_rows = frappe.get_all(
+        "Sales Invoice",
+        filters={**filters, "outstanding_amount": [">", 0], "due_date": ["<", nowdate()]},
+        fields=[{"SUM": "outstanding_amount", "as": "overdue"}],
+    )
+    overdue = (overdue_rows[0].get("overdue") if overdue_rows else 0) or 0
                 
+    inv_names_needing_so = [inv.name for inv in invoices if not inv.po_no]
+    so_map = {}
+    if inv_names_needing_so:
+        si_items = frappe.get_all(
+            "Sales Invoice Item",
+            filters={"parent": ["in", inv_names_needing_so], "sales_order": ["is", "set"]},
+            fields=["parent", "sales_order"],
+        )
+        for row in si_items:
+            so_map.setdefault(row.parent, row.sales_order)
+
     for inv in invoices:
         # Formatting for UI
         paid_amt = inv.grand_total - inv.outstanding_amount
@@ -88,11 +114,7 @@ def get_context(context):
         inv.paid_amount = paid_amt
         
         # order ref
-        if not inv.po_no:
-            si_item = frappe.db.get_value("Sales Invoice Item", {"parent": inv.name}, "sales_order")
-            inv.order_ref = si_item if si_item else "—"
-        else:
-            inv.order_ref = inv.po_no
+        inv.order_ref = inv.po_no or so_map.get(inv.name) or "—"
             
     def format_kpi(amount):
         if amount >= 100000:
