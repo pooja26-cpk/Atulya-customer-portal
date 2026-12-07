@@ -17,7 +17,7 @@
 .new-order-page .li-table .c-desc { width:24%; }
 .new-order-page .li-table .c-unit { width:96px; }
 .new-order-page .li-table .c-qty  { width:128px; }
-.new-order-page .li-table .c-rate { width:120px; }
+.new-order-page .li-table .c-rate { width:156px; }
 .new-order-page .li-table .c-amt  { width:124px; text-align:right; }
 .new-order-page .li-table .c-rm   { width:52px; }
 .new-order-page .li-table th.c-amt { text-align:right; }
@@ -42,6 +42,11 @@
 .new-order-page .li-step:hover { background:var(--neutral-100); color:var(--primary); }
 .new-order-page .li-step:focus-visible, .new-order-page .li-remove:focus-visible, .new-order-page .li-add:focus-visible { outline:2px solid var(--primary-light); outline-offset:2px; }
 
+.new-order-page .li-rate { height:24px; width:100%; border:none; background:transparent; text-align:right; font:inherit; font-size:13.5px; font-weight:600; color:var(--neutral-800); font-variant-numeric:tabular-nums; outline:none; padding:0; -moz-appearance:textfield; pointer-events:none; }
+.new-order-page .li-rate::-webkit-outer-spin-button, .new-order-page .li-rate::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.new-order-page .li-disc { display:none; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:2px 6px; margin-top:2px; font-size:11px; line-height:1.4; color:var(--neutral-400); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.new-order-page .li-disc s { color:var(--neutral-400); }
+.new-order-page .li-off { padding:1px 7px; border-radius:999px; background:rgba(36,85,164,.10); color:var(--primary); font-weight:600; font-size:10.5px; }
 .new-order-page .li-amount { height:38px; width:100%; border:none; background:transparent; text-align:right; font:inherit; font-size:13.5px; font-weight:600; color:var(--neutral-800); font-variant-numeric:tabular-nums; outline:none; }
 .new-order-page .li-remove { width:32px; height:32px; border:none; background:transparent; border-radius:6px; color:var(--neutral-400); cursor:pointer; }
 .new-order-page .li-remove:hover { background:var(--danger-bg); color:var(--danger); }
@@ -71,6 +76,8 @@
   .new-order-page .li-table td::before { content:attr(data-label); display:block; font-size:11.5px; font-weight:500; color:var(--neutral-600); margin-bottom:4px; }
   .new-order-page .li-table td.c-item, .new-order-page .li-table td.c-desc { grid-column:1 / -1; }
   .new-order-page .li-table td.c-amt { text-align:left; }
+  .new-order-page .li-rate { text-align:left; }
+  .new-order-page .li-disc { justify-content:flex-start; }
   .new-order-page .li-table td.c-amt .li-amount { text-align:left; padding:0; }
   .new-order-page .li-table td.c-rm { position:absolute; top:6px; right:6px; }
   .new-order-page .li-table td.c-rm::before { display:none; }
@@ -245,9 +252,9 @@
                     let tag = document.getElementById('disc_' + row.id);
                     if (tag) {
                         if (it.discount_percentage > 0 || it.discount_amount > 0 || (it.price_list_rate && it.price_list_rate > it.rate)) {
-                            let off = it.discount_percentage > 0 ? (parseFloat(it.discount_percentage).toFixed(2) + '% off') : (money(it.price_list_rate - it.rate) + ' off');
-                            tag.innerHTML = '<s>' + money(it.price_list_rate) + '</s> ' + esc(off);
-                            tag.style.display = 'block';
+                            let off = it.discount_percentage > 0 ? (parseFloat(parseFloat(it.discount_percentage).toFixed(2)) + '% off') : (money(it.price_list_rate - it.rate) + ' off');
+                            tag.innerHTML = '<s>' + money(it.price_list_rate) + '</s><span class="li-off">' + esc(off) + '</span>';
+                            tag.style.display = 'flex';
                         } else {
                             tag.style.display = 'none';
                         }
@@ -444,7 +451,7 @@
                     <button type="button" class="li-step" data-d="1" aria-label="Increase quantity">+</button>
                 </div>
             </td>
-            <td class="c-rate" data-label="Rate (₹)"><input type="number" id="rate_${n}" class="li-input li-num" placeholder="0.00" step="0.01" aria-label="Rate" readonly tabindex="-1"><div id="disc_${n}" style="display:none; font-size:11px; color:var(--primary); text-align:right; margin-top:2px;"></div></td>
+            <td class="c-rate" data-label="Rate (₹)"><input type="number" id="rate_${n}" class="li-rate" placeholder="0.00" step="0.01" aria-label="Rate (calculated)" readonly tabindex="-1"><div id="disc_${n}" class="li-disc"></div></td>
             <td class="c-amt" data-label="Amount (₹)"><input type="text" id="amount_${n}" class="amount-input li-amount" value="0.00" readonly tabindex="-1" aria-label="Amount"></td>
             <td class="c-rm"><button type="button" class="li-remove" aria-label="Remove item" onclick="document.getElementById('row_${n}').remove(); calculateTotals(); schedulePricing();"><i class="fa-solid fa-xmark"></i></button></td>
         `;
