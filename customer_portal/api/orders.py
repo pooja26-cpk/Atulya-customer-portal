@@ -37,12 +37,23 @@ def _get_company():
 
 class _as_admin:
     """Pricing engine reads Item / Pricing Rule / Promotional Scheme, portal users cannot.
-    Customer is already verified by _get_customer() before this is used."""
+    Customer is already verified by _get_customer() before this is used.
+    frappe.set_user() wipes session.sid, session.data (csrf token) and form_dict,
+    so everything is saved and restored here to keep the portal session intact."""
     def __enter__(self):
-        self._user = frappe.session.user
+        sess = frappe.local.session
+        self._saved = {
+            "user": sess.user, "sid": sess.sid, "data": sess.data,
+            "form_dict": frappe.local.form_dict,
+        }
         frappe.set_user("Administrator")
+
     def __exit__(self, *a):
-        frappe.set_user(self._user)
+        frappe.set_user(self._saved["user"])
+        sess = frappe.local.session
+        sess.sid = self._saved["sid"]
+        sess.data = self._saved["data"]
+        frappe.local.form_dict = self._saved["form_dict"]
 
 
 def _build_pricing_doc(cust, items, order_date=None):
