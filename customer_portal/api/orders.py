@@ -201,8 +201,15 @@ def place_order(order_data, save_draft=0):
     if not so.get("items"):
         frappe.throw("Please add at least one valid item.")
         
-    so.insert(ignore_permissions=True)
-    
+    # ERPNext v16 + india_compliance check the *session user's* "select" permission on the
+    # tax template etc. during validate (ignore_permissions flag is not honoured there).
+    # Customer is already verified above, so insert as Administrator and keep the portal user as owner.
+    portal_user = frappe.session.user
+    with _as_admin():
+        so.insert(ignore_permissions=True)
+        so.owner = portal_user
+        so.db_set("owner", portal_user, update_modified=False)
+
     # Add notes if provided
     notes = order_data.get("notes")
     if notes:
@@ -222,8 +229,9 @@ def place_order(order_data, save_draft=0):
                 "status": "Draft"
             }
         else:
-            so.submit()
-            so.reload()
+            with _as_admin():
+                so.submit()
+                so.reload()
             
     return {
         "name": so.name,
@@ -246,7 +254,8 @@ def approve_order(order_name):
         
     so.customer_approval_status = "Approved"
     so.flags.ignore_permissions = True
-    so.submit()
+    with _as_admin():
+        so.submit()
     return "Success"
     
 @frappe.whitelist()
