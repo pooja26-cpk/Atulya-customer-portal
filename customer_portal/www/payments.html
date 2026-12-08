@@ -220,13 +220,13 @@
                                 class="inv-checkbox"
                                 checked
                                 data-dn="{{ inv.name }}"
-                                data-dt="{{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}"
+                                data-dt="{{ inv.dt }}"
                                 data-amount="{{ inv.outstanding_amount }}"
                                 onchange="recalcPaymentSummary()" />
                         </td>
                         <td>
                             <div>
-                                <a href="/invoices/{{ inv.name }}" class="link">{{ inv.name }}</a>
+                                {% if inv.dt == "Journal Entry" %}<a href="/ledger" class="link">{{ inv.name }}</a> <span class="badge draft">Journal Entry</span>{% else %}<a href="/invoices/{{ inv.name }}" class="link">{{ inv.name }}</a>{% endif %}
                             </div>
                             <div style="margin-top:4px;">
                                 {% if inv.is_overdue %}
@@ -243,7 +243,7 @@
                         </td>
                         <td style="text-align:right;font-weight:600;white-space:nowrap;">
                             <span>₹{{ inv.outstanding_formatted }}</span>
-                            <a href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ inv.name }}"
+                            <a href="/pay-online?dt={{ inv.dt }}&dn={{ inv.name }}"
                                 class="btn-pay-online">Pay online</a>
                         </td>
                     </tr>
@@ -288,7 +288,7 @@
             {% if unpaid_invoices %}
             <a id="banner-pay-btn"
                 class="btn-pay-secure"
-                href="/pay-online?dt={{ 'Sales Order' if payment_type == 'Order Advance' else 'Sales Invoice' }}&dn={{ unpaid_invoices[0].name }}">
+                href="/pay-online?dt={{ unpaid_invoices[0].dt }}&dn={{ unpaid_invoices[0].name }}">
                 Pay ₹{{ total_outstanding }} securely
             </a>
             {% else %}

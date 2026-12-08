@@ -1,6 +1,6 @@
 import frappe
 from frappe.utils import flt, formatdate, getdate, nowdate
-from .get_base_context import get_base_context
+from .get_base_context import get_base_context, get_open_journal_entries
 
 def get_context(context):
     context = get_base_context(context)
@@ -23,6 +23,7 @@ def get_context(context):
         outstanding = flt(so.grand_total) - advance_paid
         
         invoices.append(frappe._dict({
+            "dt": "Sales Order",
             "name": so.name,
             "due_date": so.delivery_date,
             "formatted_due_date": formatdate(so.delivery_date, "dd MMM yyyy") if so.delivery_date else "—",
@@ -47,6 +48,17 @@ def get_context(context):
             order_by="due_date asc"
         )
         
+        for i in inv_list:
+            i.dt = "Sales Invoice"
+
+        # Open Journal Entries (debit-type JEs against the customer) have no Sales Invoice
+        if not invoice_param:
+            for je in get_open_journal_entries(context.customer_id):
+                je.dt = "Journal Entry"
+                je.status = "Unpaid"
+                inv_list.append(je)
+            inv_list.sort(key=lambda r: (r.due_date or r.posting_date or getdate(nowdate())))
+
         total_outstanding = sum(flt(i.outstanding_amount) for i in inv_list)
         context.total_invoices_count = len(inv_list)
         
@@ -75,8 +87,7 @@ def get_context(context):
         
     company = None
     if invoices and context.payment_type == "Invoice Payment":
-        first_inv = frappe.get_doc("Sales Invoice", invoices[0].name)
-        company = first_inv.company
+        company = frappe.db.get_value(invoices[0].dt, invoices[0].name, "company")
     elif context.payment_type == "Order Advance" and order_param:
         company = frappe.db.get_value("Sales Order", order_param, "company")
     else:

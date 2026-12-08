@@ -1,6 +1,25 @@
 import frappe
 from frappe.utils import nowdate, flt
 
+
+def get_open_journal_entries(customer):
+    """Open receivable Journal Entries (e.g. opening-balance / debit-note JEs) for a customer.
+    These have no Sales Invoice, so they never appear in Sales Invoice outstanding.
+    Uses the Payment Ledger so partly-settled JEs and unreferenced credit notes net out correctly."""
+    return frappe.db.sql("""
+        SELECT against_voucher_no AS name,
+               MIN(posting_date)  AS posting_date,
+               MIN(due_date)      AS due_date,
+               SUM(amount)        AS outstanding_amount
+        FROM `tabPayment Ledger Entry`
+        WHERE party_type = 'Customer' AND party = %s
+          AND delinked = 0
+          AND against_voucher_type = 'Journal Entry'
+        GROUP BY against_voucher_no
+        HAVING SUM(amount) > 0.005
+        ORDER BY MIN(posting_date)
+    """, (customer,), as_dict=True)
+
 def get_base_context(context):
     user = frappe.session.user
     if user == "Guest":
@@ -110,7 +129,9 @@ def get_base_context(context):
     
     context.total_outstanding = outstanding
     context.invoice_outstanding = flt(inv.total_outstanding)
-    context.unbilled_orders_amount = max(0, outstanding - flt(inv.total_outstanding))
+    je_outstanding = sum(flt(j.outstanding_amount) for j in get_open_journal_entries(cust))
+    context.journal_outstanding = je_outstanding
+    context.unbilled_orders_amount = max(0, outstanding - flt(inv.total_outstanding) - je_outstanding)
     context.overdue_amount = flt(inv.overdue_amount)
     
     # Fetch specific overdue invoices for the alert banner
