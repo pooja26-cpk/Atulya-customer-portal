@@ -102,7 +102,7 @@ def _create_or_get_journal_entry_payment_url(dn, customer):
 
 def journal_entry_on_payment_authorized(doc, method=None, status=None, *args, **kwargs):
     """doc_events hook for Journal Entry.on_payment_authorized (called by the Razorpay controller).
-    Creates and submits a Payment Entry against the Journal Entry for the amount Razorpay actually took."""
+    The controller swallows exceptions, so every failure is logged in full under 'Portal: JE payment'."""
     # Frappe passes (doc, method, *args); tolerate versions that pass (doc, status)
     status = status or (args[0] if args else None)
     if status is None and method in ("Authorized", "Completed", "Verified"):
@@ -112,40 +112,56 @@ def journal_entry_on_payment_authorized(doc, method=None, status=None, *args, **
 
     data = frappe.flags.get("data") or {}
     payment_id = data.get("razorpay_payment_id")
-    if not payment_id:
-        frappe.log_error(f"No razorpay_payment_id for {doc.name}: {data}", "Portal: JE payment")
-        return
+    try:
+        if not payment_id:
+            raise frappe.ValidationError(f"No razorpay_payment_id in gateway data for {doc.name}: {data}")
+        create_payment_entry_for_journal_entry(doc.name, payment_id)
+    except Exception:
+        frappe.log_error(title="Portal: JE payment", message=frappe.get_traceback())
 
-    # idempotent: gateway can call back twice
-    if frappe.db.exists("Payment Entry", {"reference_no": payment_id, "docstatus": ["<", 2]}):
-        return
 
-    from payments.utils import get_payment_gateway_controller
+def create_payment_entry_for_journal_entry(je_name, payment_id):
+    """Create + submit a Payment Entry against a Journal Entry for a Razorpay payment.
+    Runs as Administrator: the paying portal user has no Payment Entry permission, and ERPNext's
+    own Payment Request flow does the same. The amount is what Razorpay actually took.
+    Returns the Payment Entry name (idempotent per payment_id)."""
+    previous_user = frappe.session.user
+    try:
+        frappe.set_user("Administrator")
+        return _create_payment_entry_for_journal_entry(je_name, payment_id)
+    finally:
+        frappe.set_user(previous_user)
+
+
+def _create_payment_entry_for_journal_entry(je_name, payment_id):
     import requests
+    from payments.utils import get_payment_gateway_controller
 
+    existing = frappe.db.get_value("Payment Entry", {"reference_no": payment_id, "docstatus": ["<", 2]}, "name")
+    if existing:
+        return existing
+
+    doc = frappe.get_doc("Journal Entry", je_name)
+    currency = frappe.get_cached_value("Company", doc.company, "default_currency")
     gateway_account = frappe.db.get_value("Payment Gateway Account", {
-        "payment_gateway": ["like", "Razorpay%"],
-        "currency": frappe.get_cached_value("Company", doc.company, "default_currency"),
+        "payment_gateway": ["like", "Razorpay%"], "currency": currency,
     }, ["payment_gateway", "payment_account"], as_dict=True)
-    settings = get_payment_gateway_controller(gateway_account.payment_gateway)
+    if not gateway_account or not gateway_account.payment_account:
+        frappe.throw(f"Payment Gateway Account for Razorpay ({currency}) has no Payment Account (bank/clearing account).")
 
+    settings = get_payment_gateway_controller(gateway_account.payment_gateway)
     resp = requests.get(
         f"https://api.razorpay.com/v1/payments/{payment_id}",
         auth=(settings.api_key, settings.get_password("api_secret", raise_exception=False)),
         timeout=20,
     ).json()
     if resp.get("status") not in ("authorized", "captured"):
-        frappe.log_error(f"Unexpected Razorpay status for {payment_id}: {resp}", "Portal: JE payment")
-        return
+        frappe.throw(f"Unexpected Razorpay status for {payment_id}: {resp}")
     paid = flt(resp.get("amount")) / 100.0
 
-    # the receivable row of this Journal Entry (debit with a customer party)
     jea = next((a for a in doc.accounts if a.party_type == "Customer" and flt(a.debit) > 0), None)
     if not jea:
-        frappe.log_error(f"No customer debit row on {doc.name}", "Portal: JE payment")
-        return
-
-    from erpnext.accounts.party import get_party_account  # noqa: F401  (kept for clarity)
+        frappe.throw(f"{je_name} has no customer debit row to settle.")
 
     pe = frappe.new_doc("Payment Entry")
     pe.payment_type = "Receive"
@@ -159,14 +175,38 @@ def journal_entry_on_payment_authorized(doc, method=None, status=None, *args, **
     pe.received_amount = paid
     pe.reference_no = payment_id
     pe.reference_date = frappe.utils.nowdate()
-    pe.remarks = f"Online payment via Razorpay ({payment_id}) against {doc.name}"
+    pe.remarks = f"Online payment via Razorpay ({payment_id}) against {je_name}"
     pe.append("references", {
         "reference_doctype": "Journal Entry",
-        "reference_name": doc.name,
+        "reference_name": je_name,
         "allocated_amount": paid,
     })
     pe.setup_party_account_field()
     pe.set_missing_values()
+    pe.set_missing_ref_details()
     pe.flags.ignore_permissions = True
     pe.insert(ignore_permissions=True)
     pe.submit()
+    return pe.name
+
+
+def reconcile_journal_entry_payments():
+    """Create Payment Entries for Razorpay payments against Journal Entries that have none.
+    Run:  bench --site <site> execute customer_portal.api.payments.reconcile_journal_entry_payments
+    Errors are printed, not swallowed, so they show what is blocking the Payment Entry."""
+    import json
+
+    rows = frappe.get_all("Integration Request", filters={
+        "reference_doctype": "Journal Entry",
+        "status": ["in", ["Authorized", "Completed"]],
+    }, fields=["name", "reference_docname", "data"], order_by="creation asc")
+
+    frappe.flags.ignore_account_permission = True
+    for r in rows:
+        payment_id = (json.loads(r.data or "{}")).get("razorpay_payment_id")
+        if not payment_id:
+            print(f"{r.name}: no razorpay_payment_id in data, skipped")
+            continue
+        pe = create_payment_entry_for_journal_entry(r.reference_docname, payment_id)
+        print(f"{r.reference_docname} / {payment_id} -> {pe}")
+    frappe.db.commit()
