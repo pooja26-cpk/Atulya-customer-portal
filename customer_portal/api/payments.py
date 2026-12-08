@@ -207,6 +207,50 @@ def reconcile_journal_entry_payments():
         if not payment_id:
             print(f"{r.name}: no razorpay_payment_id in data, skipped")
             continue
+        if frappe.db.exists("Payment Entry", {"reference_no": payment_id, "docstatus": ["<", 2]}):
+            print(f"{r.reference_docname} / {payment_id}: Payment Entry already exists, skipped")
+            continue
+        from customer_portal.www.get_base_context import get_open_journal_entries
+        party = frappe.db.get_value("Journal Entry Account",
+            {"parent": r.reference_docname, "party_type": "Customer"}, "party")
+        if r.reference_docname not in [j.name for j in get_open_journal_entries(party)]:
+            print(f"{r.reference_docname} / {payment_id}: Journal Entry is already settled, so this is an "
+                  f"extra payment. Refund it in Razorpay or book it as a customer advance. Skipped.")
+            continue
         pe = create_payment_entry_for_journal_entry(r.reference_docname, payment_id)
         print(f"{r.reference_docname} / {payment_id} -> {pe}")
     frappe.db.commit()
+
+
+def debug_customer_outstanding(customer):
+    """Print what makes up the dashboard 'Total Outstanding' for a customer.
+    Run:  bench --site <site> execute customer_portal.api.payments.debug_customer_outstanding --kwargs "{'customer': 'ATDL00007'}"
+    (use the customer's ERPNext name; see Customer list)"""
+    company = frappe.db.get_single_value("Global Defaults", "default_company")
+    print("Company used by dashboard:", company)
+
+    print("\n-- GL Entries for the customer (what get_customer_outstanding sums) --")
+    gl = frappe.get_all("GL Entry", filters={"party_type": "Customer", "party": customer, "is_cancelled": 0},
+        fields=["company", "posting_date", "voucher_type", "voucher_no", "account", "debit", "credit"],
+        order_by="posting_date asc, creation asc")
+    for g in gl:
+        print(f"{g.company} | {g.posting_date} | {g.voucher_type} {g.voucher_no} | {g.account} | Dr {g.debit} Cr {g.credit}")
+    print("GL net (Dr - Cr):", sum(g.debit - g.credit for g in gl), "| in dashboard company:",
+          sum(g.debit - g.credit for g in gl if g.company == company))
+
+    print("\n-- Open Sales Orders (unbilled) --")
+    for so in frappe.get_all("Sales Order", filters={"customer": customer, "docstatus": 1,
+            "status": ["not in", ["Closed", "Completed", "Cancelled"]]},
+            fields=["name", "company", "grand_total", "per_billed", "advance_paid", "status"]):
+        print(so)
+
+    print("\n-- Open Payment Ledger items --")
+    for r in frappe.db.sql("""select against_voucher_type, against_voucher_no, sum(amount) as outstanding
+        from `tabPayment Ledger Entry` where party_type='Customer' and party=%s and delinked=0
+        group by against_voucher_type, against_voucher_no having abs(sum(amount)) > 0.005""", customer, as_dict=True):
+        print(r)
+
+    print("\n-- Payment Entries --")
+    for pe in frappe.get_all("Payment Entry", filters={"party_type": "Customer", "party": customer},
+            fields=["name", "docstatus", "company", "posting_date", "paid_amount", "unallocated_amount", "reference_no"]):
+        print(pe)
