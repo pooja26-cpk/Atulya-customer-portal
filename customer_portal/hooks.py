@@ -158,6 +158,9 @@ update_website_context = "customer_portal.hooks_events.update_website_context"
 doc_events = {
 	"Issue": {
 		"before_insert": "customer_portal.hooks_events.set_customer_on_issue"
+	},
+	"Journal Entry": {
+		"on_payment_authorized": "customer_portal.api.payments.journal_entry_on_payment_authorized"
 	}
 }
 
