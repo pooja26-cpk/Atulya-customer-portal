@@ -181,6 +181,17 @@ def _create_payment_entry_for_journal_entry(je_name, payment_id):
         "reference_name": je_name,
         "allocated_amount": paid,
     })
+    # Carry over the Journal Entry's cost center and accounting dimensions (e.g. Brand, which this
+    # company requires on the receivable account); without them GL/Payment Ledger posting is rejected.
+    from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import get_accounting_dimensions
+
+    if jea.get("cost_center"):
+        pe.cost_center = jea.cost_center
+    for dim in get_accounting_dimensions():
+        value = jea.get(dim) or doc.get(dim)
+        if value:
+            pe.set(dim, value)
+
     pe.setup_party_account_field()
     pe.set_missing_values()
     pe.set_missing_ref_details()
