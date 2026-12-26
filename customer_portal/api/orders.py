@@ -180,6 +180,7 @@ def place_order(order_data, save_draft=0):
     so.company = _get_company()
     so.transaction_date = order_data.get("order_date")
     so.delivery_date = order_data.get("expected_delivery")
+    so.order_type = "Shopping Cart"  # marks portal orders for the salesman notification
     so.customer_address = order_data.get("billing_address")
     so.shipping_address_name = order_data.get("shipping_address")
     
