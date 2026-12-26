@@ -56,14 +56,14 @@ class _as_admin:
         frappe.local.form_dict = self._saved["form_dict"]
 
 
-def _build_pricing_doc(cust, items, order_date=None):
+def _build_pricing_doc(cust, items):
     """Unsaved Sales Order run through ERPNext's own engine, so Item Price,
     Pricing Rule and Promotional Scheme (it generates Pricing Rules) all apply,
     exactly like the desk Sales Order / Sales Invoice form."""
     so = frappe.new_doc("Sales Order")
     so.customer = cust
     so.company = _get_company()
-    so.transaction_date = order_date or frappe.utils.nowdate()
+    so.transaction_date = frappe.utils.nowdate()
     so.delivery_date = so.transaction_date
 
     default_tax_template = frappe.db.get_value("Sales Taxes and Charges Template", {"is_default": 1})
@@ -102,7 +102,7 @@ def get_order_pricing(order_data):
         return {"items": [], "free_items": [], "taxes": [], "net_total": 0, "total_taxes": 0, "grand_total": 0}
 
     with _as_admin():
-        so = _build_pricing_doc(cust, lines, order_data.get("order_date"))
+        so = _build_pricing_doc(cust, lines)
 
     paid, free = [], []
     for d in so.items:
@@ -178,7 +178,7 @@ def place_order(order_data, save_draft=0):
     so = frappe.new_doc("Sales Order")
     so.customer = cust
     so.company = _get_company()
-    so.transaction_date = order_data.get("order_date")
+    so.transaction_date = frappe.utils.nowdate()  # always today, ignore the browser value
     so.delivery_date = order_data.get("expected_delivery")
     so.order_type = "Shopping Cart"  # marks portal orders for the salesman notification
     so.customer_address = order_data.get("billing_address")
